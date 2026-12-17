@@ -1,0 +1,382 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import VoteButton from '../../../components/VoteButton';
+import ReportButton from '../../../components/ReportButton';
+import { getSessionUser, isAuthConfigured, readCookieValue } from '../../../lib/auth';
+import { getListingByFullName } from '../../../lib/data';
+import { resolveEnv } from '../../../lib/env';
+import { formatRelativeTime } from '../../../lib/ranking';
+
+const { owner = '', repo = '' } = Astro.params;
+const env = resolveEnv(Astro.locals.runtime?.env);
+const user = await getSessionUser(Astro.request, env);
+const authEnabled = isAuthConfigured(env);
+const guestId = !user && !authEnabled ? readCookieValue(Astro.request, 'os_voter_id') : null;
+
+const { listing, otherListings, isDemoMode } = await getListingByFullName(
+  env,
+  owner,
+  repo,
+  user?.id ?? guestId ?? null,
+  user?.githubLogin ?? null
+);
+
+if (!listing) {
+  Astro.response.status = 404;
+}
+
+const activeTab = Astro.url.searchParams.get('tab') === 'prs' ? 'prs' : 'issues';
+
+const issues = listing
+  ? listing.items
+      .filter((i) => i.kind === 'issue')
+      .sort((a, b) => {
+        const aPin = listing.pinnedIssueNumbers.includes(a.number) ? 1 : 0;
+        const bPin = listing.pinnedIssueNumbers.includes(b.number) ? 1 : 0;
+        if (aPin !== bPin) return bPin - aPin;
+        const aHelp = a.labels.some((l) => /help wanted|good first issue/i.test(l)) ? 1 : 0;
+        const bHelp = b.labels.some((l) => /help wanted|good first issue/i.test(l)) ? 1 : 0;
+        if (aHelp !== bHelp) return bHelp - aHelp;
+        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+      })
+  : [];
+
+const prs = listing
+  ? listing.items
+      .filter((i) => i.kind === 'pr')
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  : [];
+
+const jsonLd = listing
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareSourceCode',
+      name: listing.fullName,
+      description: listing.pitch,
+      codeRepository: `https://github.com/${listing.fullName}`,
+      programmingLanguage: listing.language ?? undefined,
+      license: listing.licenseName ?? undefined,
+      dateModified: listing.fetchedAt,
+    }
+  : undefined;
+---
+
+<BaseLayout
+  title={listing ? `${listing.fullName} — opensourcebuilder.pages.dev` : 'Repository not found — opensourcebuilder.pages.dev'}
+  description={listing ? `${listing.pitch} Stuck on: ${listing.stuckOn.slice(0, 110)}` : 'Repository listing not found.'}
+  canonicalPath={`/r/${owner}/${repo}`}
+  user={user}
+  activeNav="board"
+  jsonLd={jsonLd}
+>
+  {!listing ? (
+    <div class="card-surface p-8 text-center">
+      <h1 class="text-lg font-semibold text-[var(--text)]">Repository not found</h1>
+      <p class="mt-1 text-sm text-[var(--muted)]">
+        <span class="font-mono-code">{owner}/{repo}</span> isn’t listed on the board yet.
+      </p>
+      <div class="mt-4 flex justify-center gap-3">
+        <a href="/" class="rounded-lg border border-[var(--border)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)]">
+          Back to Board
+        </a>
+        <a href="/submit" class="rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[#0B0F14]">
+          Add this repo
+        </a>
+      </div>
+    </div>
+  ) : (
+    <div class="space-y-6">
+      {/* Header Row */}
+      <div class="card-surface p-5">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div class="flex items-start gap-4 min-w-0">
+            <VoteButton
+              client:load
+              listingId={listing.id}
+              initialCount={listing.voteCount}
+              initialVoted={listing.hasVoted}
+              isSignedIn={Boolean(user)}
+              authEnabled={authEnabled}
+              isOwner={listing.isOwner}
+              isDemoMode={isDemoMode}
+              layout="column"
+              allowComment={true}
+            />
+            <div class="min-w-0">
+              <h1 class="font-mono-code text-xl sm:text-2xl font-bold text-[var(--text)] break-all">
+                {listing.fullName}
+              </h1>
+              <p class="mt-1 text-sm text-[var(--text)]/90">{listing.pitch}</p>
+
+              {/* Stats strip */}
+              <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--muted)]">
+                <span>★ {listing.stars} stars</span>
+                <span>⑂ {listing.forks} forks</span>
+                {listing.language && <span>{listing.language}</span>}
+                {listing.licenseName && <span>License: {listing.licenseName}</span>}
+                <span>Last commit: {formatRelativeTime(listing.lastCommitAt)}</span>
+                <span>{listing.openIssuesCount} open issues</span>
+                <span>{listing.openPrsCount} open PRs</span>
+              </div>
+            </div>
+          </div>
+
+          <a
+            href={`https://github.com/${listing.fullName}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#0B0F14] hover:opacity-90"
+          >
+            View on GitHub ↗
+          </a>
+        </div>
+
+        {/* Full-width Stuck-on box */}
+        <div class="stuck-box mt-5 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">
+              What I’m stuck on
+            </span>
+            <span class="text-xs text-[var(--muted)]">
+              updated {formatRelativeTime(listing.stuckOnUpdatedAt)}
+            </span>
+          </div>
+          <p class="mt-2 whitespace-pre-line text-sm text-[var(--text)]">{listing.stuckOn}</p>
+          <div class="mt-3 flex flex-wrap items-center gap-1.5">
+            {listing.helpTypes.map((ht) => (
+              <span class="rounded-md border border-[var(--accent-border)] bg-[var(--accent-bg)] px-2 py-0.5 text-xs font-medium text-[var(--accent)]">
+                {ht}
+              </span>
+            ))}
+            {listing.tags.map((tag) => (
+              <span class="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono-code text-xs text-[var(--muted)]">
+                #{tag}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content + Right Column */}
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_290px]">
+        <div class="card-surface overflow-hidden">
+          <div class="flex items-center justify-between border-b border-[var(--border)] px-4 pt-3">
+            <div class="flex items-center gap-4 text-sm font-medium">
+              <a
+                href={`/r/${owner}/${repo}?tab=issues`}
+                class={`border-b-2 pb-2.5 transition-colors ${
+                  activeTab === 'issues'
+                    ? 'border-[var(--accent)] text-[var(--text)]'
+                    : 'border-transparent text-[var(--muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                Open issues ({issues.length})
+              </a>
+              <a
+                href={`/r/${owner}/${repo}?tab=prs`}
+                class={`border-b-2 pb-2.5 transition-colors ${
+                  activeTab === 'prs'
+                    ? 'border-[var(--accent)] text-[var(--text)]'
+                    : 'border-transparent text-[var(--muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                Open PRs ({prs.length})
+              </a>
+            </div>
+            <span class="pb-2.5 text-xs text-[var(--muted)]">
+              Links open directly on GitHub
+            </span>
+          </div>
+
+          {activeTab === 'issues' ? (
+            issues.length === 0 ? (
+              <div class="p-6 text-center text-sm text-[var(--muted)]">
+                No open issues synced right now.{' '}
+                <a
+                  href={`https://github.com/${listing.fullName}/issues`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-[var(--accent)] hover:underline"
+                >
+                  Open one on GitHub ↗
+                </a>
+              </div>
+            ) : (
+              <ul class="divide-y divide-[var(--border)]">
+                {issues.map((issue) => (
+                  <li class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between hover:bg-[var(--bg)]/40">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-mono-code text-xs text-[var(--accent)]">#{issue.number}</span>
+                        {listing.pinnedIssueNumbers.includes(issue.number) && (
+                          <span class="rounded bg-[var(--accent-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                            Pinned
+                          </span>
+                        )}
+                        <a
+                          href={issue.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="text-sm font-medium text-[var(--text)] hover:text-[var(--accent)]"
+                        >
+                          {issue.title}
+                        </a>
+                      </div>
+                      <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+                        <span>opened by @{issue.authorLogin}</span>
+                        <span>· {formatRelativeTime(issue.createdAt)}</span>
+                        <span>· {issue.comments} comments</span>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {issue.labels.map((label) => (
+                        <span
+                          class={`rounded px-2 py-0.5 text-[11px] font-medium border ${
+                            /help wanted|good first issue/i.test(label)
+                              ? 'border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent)]'
+                              : 'border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]'
+                          }`}
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : prs.length === 0 ? (
+            <div class="p-6 text-center text-sm text-[var(--muted)]">
+              No open pull requests right now.{' '}
+              <a
+                href={`https://github.com/${listing.fullName}/pulls`}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-[var(--accent)] hover:underline"
+              >
+                Check GitHub PRs ↗
+              </a>
+            </div>
+          ) : (
+            <ul class="divide-y divide-[var(--border)]">
+              {prs.map((pr) => (
+                <li class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between hover:bg-[var(--bg)]/40">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-mono-code text-xs text-[var(--warning)]">PR #{pr.number}</span>
+                      <a
+                        href={pr.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-sm font-medium text-[var(--text)] hover:text-[var(--accent)]"
+                      >
+                        {pr.title}
+                      </a>
+                    </div>
+                    <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+                      <span>by @{pr.authorLogin}</span>
+                      <span>· opened {formatRelativeTime(pr.createdAt)}</span>
+                      <span>· {pr.comments} comments</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    {pr.draft && (
+                      <span class="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[11px] text-[var(--muted)]">
+                        Draft
+                      </span>
+                    )}
+                    {pr.needsReview && (
+                      <span class="rounded bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--warning)]">
+                        Needs review
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div class="flex items-center justify-between border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2.5 text-xs text-[var(--muted)]">
+            <span>Data from GitHub, refreshed {formatRelativeTime(listing.fetchedAt)}</span>
+            <a
+              href={`https://github.com/${listing.fullName}/issues`}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[var(--accent)] hover:underline"
+            >
+              Open on GitHub ↗
+            </a>
+          </div>
+
+          {listing.voteComments && listing.voteComments.length > 0 && (
+            <div class="border-t border-[var(--border)] p-4 space-y-2.5">
+              <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Community upvote notes ({listing.voteComments.length})
+              </h2>
+              <ul class="space-y-2">
+                {listing.voteComments.map((vc) => (
+                  <li class="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs">
+                    <div class="flex items-center justify-between text-[11px] text-[var(--muted)]">
+                      <span class="font-mono-code">@{vc.authorLogin}</span>
+                      <span>{formatRelativeTime(vc.createdAt)}</span>
+                    </div>
+                    <p class="mt-1 text-[var(--text)]/90">{vc.comment}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* Right sidebar */}
+        <aside class="space-y-4">
+          <div class="card-surface p-4 space-y-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Builder</h2>
+            <a href={`/u/${listing.ownerLogin}`} class="flex items-center gap-3 group">
+              <img
+                src={listing.ownerAvatarUrl}
+                alt={listing.ownerLogin}
+                class="h-10 w-10 rounded-full border border-[var(--border)]"
+              />
+              <div>
+                <div class="font-mono-code text-sm font-semibold text-[var(--text)] group-hover:text-[var(--accent)]">
+                  @{listing.ownerLogin}
+                </div>
+                <div class="text-xs text-[var(--muted)]">View builder profile →</div>
+              </div>
+            </a>
+
+            {otherListings.length > 0 && (
+              <div class="border-t border-[var(--border)] pt-3">
+                <div class="text-xs font-medium text-[var(--muted)] mb-2">Other repos by @{listing.ownerLogin}</div>
+                <ul class="space-y-1.5 text-xs">
+                  {otherListings.map((other) => {
+                    const [o, r] = other.fullName.split('/');
+                    return (
+                      <li>
+                        <a href={`/r/${o}/${r}`} class="font-mono-code text-[var(--text)] hover:text-[var(--accent)]">
+                          {other.fullName}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+
+            <div class="border-t border-[var(--border)] pt-3">
+              <ReportButton
+                client:load
+                targetType="listing"
+                targetId={String(listing.id)}
+                label="Report this listing"
+                isSignedIn={Boolean(user)}
+                authEnabled={authEnabled}
+              />
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  )}
+</BaseLayout>

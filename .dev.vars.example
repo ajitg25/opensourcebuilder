@@ -1,0 +1,20 @@
+# Neon Postgres HTTP connection string
+DATABASE_URL=postgresql://user:password@ep-example.us-east-2.aws.neon.tech/neondb?sslmode=require
+
+# Better Auth
+BETTER_AUTH_SECRET=replace-with-32-byte-random-secret
+BETTER_AUTH_URL=http://localhost:8788
+
+# GitHub OAuth App (local dev callback: http://localhost:8788/api/auth/callback/github)
+GITHUB_CLIENT_ID=your-github-oauth-client-id
+GITHUB_CLIENT_SECRET=your-github-oauth-client-secret
+
+# GitHub Fine-Grained PAT (public-repo read-only, used for background refresh)
+GITHUB_TOKEN=github_pat_replace_me
+
+# Admin GitHub login(s), comma-separated
+ADMIN_GITHUB_LOGINS=AjitGupta
+
+# Optional Cloudflare Turnstile keys
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=

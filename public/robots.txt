@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /me
+Disallow: /api/auth/
+
+Sitemap: https://opensourcebuilder.pages.dev/sitemap.xml

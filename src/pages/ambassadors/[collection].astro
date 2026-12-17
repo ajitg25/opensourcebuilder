@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProgramDirectory from '../../components/ProgramDirectory.astro';
+import { getSessionUser } from '../../lib/auth';
+import { getProgramsList } from '../../lib/data';
+import { resolveEnv } from '../../lib/env';
+
+const { collection = '' } = Astro.params;
+const env = resolveEnv(Astro.locals.runtime?.env);
+const user = await getSessionUser(Astro.request, env);
+
+const COLLECTIONS: Record<string, { title: string; intro: string; audience?: string }> = {
+  'developer-tools': {
+    title: 'Developer Tool Ambassador Programs',
+    intro: 'Community advocate and creator programs run by developer tool companies and foundations.',
+  },
+  'for-students': {
+    title: 'Student Ambassador & Campus Expert Programs',
+    intro: 'Leadership, event funding, and swag programs for university students in open source.',
+    audience: 'students',
+  },
+};
+
+const cfg = COLLECTIONS[collection];
+if (!cfg) {
+  Astro.response.status = 404;
+}
+
+const { programs } = cfg
+  ? await getProgramsList(env, {
+      group: 'ambassadors',
+      audience: cfg.audience,
+      sort: 'deadline',
+    })
+  : { programs: [] };
+---
+
+<BaseLayout
+  title={cfg ? `${cfg.title} — opensourcebuilder.pages.dev` : 'Collection not found'}
+  description={cfg?.intro}
+  canonicalPath={`/ambassadors/${collection}`}
+  user={user}
+  activeNav="ambassadors"
+>
+  {!cfg ? (
+    <div class="card-surface p-8 text-center">
+      <h1 class="text-lg font-semibold">Collection not found</h1>
+      <a href="/ambassadors" class="mt-3 inline-block text-xs text-[var(--accent)] hover:underline">
+        Back to Ambassadors
+      </a>
+    </div>
+  ) : (
+    <ProgramDirectory
+      heading={cfg.title}
+      intro={cfg.intro}
+      basePath="/ambassadors"
+      group="ambassadors"
+      programs={programs}
+      isSignedIn={Boolean(user)}
+      kindFilter=""
+      audienceFilter={cfg.audience ?? ''}
+      statusFilter=""
+      sortFilter="deadline"
+      q=""
+    />
+  )}
+</BaseLayout>

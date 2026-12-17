@@ -1,0 +1,75 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import RepoCard from '../../components/RepoCard.astro';
+import { getSessionUser } from '../../lib/auth';
+import { getUserProfile } from '../../lib/data';
+import { resolveEnv } from '../../lib/env';
+
+const { login = '' } = Astro.params;
+const env = resolveEnv(Astro.locals.runtime?.env);
+const user = await getSessionUser(Astro.request, env);
+
+const profile = await getUserProfile(env, login);
+if (!profile) {
+  Astro.response.status = 404;
+}
+---
+
+<BaseLayout
+  title={profile ? `@${profile.login} — opensourcebuilder.pages.dev` : 'Builder not found — opensourcebuilder.pages.dev'}
+  description={profile ? `Open-source repos listed by @${profile.login} on opensourcebuilder.pages.dev.` : 'Builder profile not found.'}
+  canonicalPath={`/u/${login}`}
+  user={user}
+>
+  {!profile ? (
+    <div class="card-surface p-8 text-center">
+      <h1 class="text-lg font-semibold text-[var(--text)]">Builder not found</h1>
+      <p class="mt-1 text-sm text-[var(--muted)]">No profile found for @{login}.</p>
+      <a href="/" class="mt-4 inline-block rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[#0B0F14]">
+        Back to Board
+      </a>
+    </div>
+  ) : (
+    <div class="space-y-6">
+      <div class="card-surface p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-4">
+          <img
+            src={profile.avatarUrl}
+            alt={profile.login}
+            class="h-14 w-14 rounded-full border border-[var(--border)]"
+          />
+          <div>
+            <h1 class="font-mono-code text-xl font-bold text-[var(--text)]">@{profile.login}</h1>
+            <div class="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--muted)]">
+              <span>Joined {new Date(profile.joinedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</span>
+              <span>· Voted for {profile.votesGivenCount} repos</span>
+            </div>
+          </div>
+        </div>
+        <a
+          href={`https://github.com/${profile.login}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3.5 py-1.5 text-xs font-medium text-[var(--text)] hover:border-[var(--accent-border)]"
+        >
+          GitHub profile ↗
+        </a>
+      </div>
+
+      <section class="space-y-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
+          Listed repositories ({profile.listings.length})
+        </h2>
+        {profile.listings.length === 0 ? (
+          <div class="card-surface p-6 text-sm text-[var(--muted)]">No active listings yet.</div>
+        ) : (
+          <div class="space-y-3">
+            {profile.listings.map((item) => (
+              <RepoCard item={item} isSignedIn={Boolean(user)} isDemoMode={!env?.DATABASE_URL} />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  )}
+</BaseLayout>

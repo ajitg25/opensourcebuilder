@@ -1,0 +1,43 @@
+{
+  "name": "open-source-pages-dev",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "wrangler pages dev ./dist",
+    "check": "astro check && tsc -p workers/os-cron/tsconfig.json --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx src/db/seed.ts"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^12.6.0",
+    "@astrojs/react": "^4.2.1",
+    "@neon/ai-sdk-provider": "^1.9.2",
+    "@neon/config": "^1.16.0",
+    "@neon/env": "^2.1.27",
+    "@neondatabase/serverless": "^0.10.4",
+    "@tailwindcss/vite": "^4.0.9",
+    "ai": "^7.1.10",
+    "astro": "^5.5.0",
+    "better-auth": "^1.2.5",
+    "drizzle-orm": "^0.45.1",
+    "hono": "^4.7.4",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.9"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "@cloudflare/workers-types": "^4.20250321.0",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.6.0"
+  }
+}

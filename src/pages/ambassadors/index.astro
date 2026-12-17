@@ -1,0 +1,63 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProgramDirectory from '../../components/ProgramDirectory.astro';
+import { getSessionUser } from '../../lib/auth';
+import { getProgramsList } from '../../lib/data';
+import { resolveEnv } from '../../lib/env';
+
+const env = resolveEnv(Astro.locals.runtime?.env);
+const user = await getSessionUser(Astro.request, env);
+
+const sp = Astro.url.searchParams;
+const kind = sp.get('kind') ?? '';
+const audience = sp.get('audience') ?? '';
+const status = sp.get('status') ?? '';
+const sort = (sp.get('sort') === 'checked' ? 'checked' : 'deadline') as 'deadline' | 'checked';
+const q = sp.get('q') ?? '';
+
+const { programs } = await getProgramsList(env, {
+  group: 'ambassadors',
+  kind,
+  audience,
+  status,
+  sort,
+  q,
+});
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Open-Source & Developer Ambassador Programs',
+  itemListElement: programs.map((p, index) => ({
+    '@type': 'ListItem',
+    position: index + 1,
+    name: p.name,
+    url: `https://opensourcebuilder.pages.dev/programs/${p.slug}`,
+  })),
+};
+---
+
+<BaseLayout
+  title="Developer & Open-Source Ambassador Programs — opensourcebuilder.pages.dev"
+  description="Active open-source ambassador, student expert, and creator programs with perks, requirements, and application links."
+  canonicalPath="/ambassadors"
+  user={user}
+  activeNav="ambassadors"
+  searchQuery={q}
+  searchAction="/ambassadors"
+  jsonLd={jsonLd}
+>
+  <ProgramDirectory
+    heading="Open-Source & Developer Ambassador Programs"
+    intro="Community advocate, campus expert, and developer creator programs with swag, credits, event funding, and direct team access."
+    basePath="/ambassadors"
+    group="ambassadors"
+    programs={programs}
+    isSignedIn={Boolean(user)}
+    kindFilter={kind}
+    audienceFilter={audience}
+    statusFilter={status}
+    sortFilter={sort}
+    q={q}
+  />
+</BaseLayout>

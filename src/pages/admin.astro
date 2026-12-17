@@ -1,0 +1,45 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AdminDashboard from '../components/AdminDashboard';
+import { getSessionUser } from '../lib/auth';
+import { getAdminDashboardData } from '../lib/data';
+import { resolveEnv } from '../lib/env';
+
+const env = resolveEnv(Astro.locals.runtime?.env);
+const user = await getSessionUser(Astro.request, env);
+
+if (!user || user.role !== 'admin') {
+  Astro.response.status = 403;
+}
+
+const data = user?.role === 'admin' ? await getAdminDashboardData(env) : null;
+---
+
+<BaseLayout
+  title="Admin — opensourcebuilder.pages.dev"
+  canonicalPath="/admin"
+  user={user}
+  activeNav="admin"
+>
+  <div class="mb-6 border-b border-[var(--border)] pb-4">
+    <h1 class="text-xl font-bold text-[var(--text)]">Admin console</h1>
+    <p class="mt-1 text-sm text-[var(--muted)]">
+      Moderation queue, reports, sponsor &amp; ambassador listings, and GitHub refresh health.
+    </p>
+  </div>
+
+  {!data ? (
+    <div class="card-surface p-8 text-center text-sm text-[var(--muted)]">
+      Admin access required. Sign in with an account listed in <code class="font-mono-code">ADMIN_GITHUB_LOGINS</code>.
+    </div>
+  ) : (
+    <AdminDashboard
+      client:load
+      pendingListings={data.pendingListings}
+      suggestions={data.suggestions}
+      reports={data.reports}
+      programs={data.programs}
+      health={data.health}
+    />
+  )}
+</BaseLayout>

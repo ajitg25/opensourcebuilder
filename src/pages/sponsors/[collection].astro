@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProgramDirectory from '../../components/ProgramDirectory.astro';
+import { getSessionUser } from '../../lib/auth';
+import { getProgramsList } from '../../lib/data';
+import { resolveEnv } from '../../lib/env';
+
+const { collection = '' } = Astro.params;
+const env = resolveEnv(Astro.locals.runtime?.env);
+const user = await getSessionUser(Astro.request, env);
+
+const COLLECTIONS: Record<
+  string,
+  { title: string; intro: string; kind?: string; audience?: string; onlyDeadlines?: boolean }
+> = {
+  credits: {
+    title: 'Free AI & Cloud Credits for Open Source',
+    intro: 'Compute, hosting, and AI credit programs (including Claude for Open Source and Cloudflare OSS).',
+    kind: 'credits',
+  },
+  'for-students': {
+    title: 'Open-Source Grants & Programs for Students',
+    intro: 'Stipends, internships, and sponsorships open to students and first-time contributors.',
+    audience: 'students',
+  },
+  'closing-soon': {
+    title: 'Open-Source Programs with Upcoming Deadlines',
+    intro: 'Fixed-deadline grants and seasonal cohorts ordered by soonest deadline.',
+    onlyDeadlines: true,
+  },
+};
+
+const cfg = COLLECTIONS[collection];
+if (!cfg) {
+  Astro.response.status = 404;
+}
+
+const { programs: rawPrograms } = cfg
+  ? await getProgramsList(env, {
+      group: 'sponsors',
+      kind: cfg.kind,
+      audience: cfg.audience,
+      sort: 'deadline',
+    })
+  : { programs: [] };
+
+const programs = cfg?.onlyDeadlines
+  ? rawPrograms.filter((p) => Boolean(p.deadline) && p.status !== 'closed')
+  : rawPrograms;
+---
+
+<BaseLayout
+  title={cfg ? `${cfg.title} — opensourcebuilder.pages.dev` : 'Collection not found'}
+  description={cfg?.intro}
+  canonicalPath={`/sponsors/${collection}`}
+  user={user}
+  activeNav="sponsors"
+>
+  {!cfg ? (
+    <div class="card-surface p-8 text-center">
+      <h1 class="text-lg font-semibold">Collection not found</h1>
+      <a href="/sponsors" class="mt-3 inline-block text-xs text-[var(--accent)] hover:underline">
+        Back to Sponsors
+      </a>
+    </div>
+  ) : (
+    <ProgramDirectory
+      heading={cfg.title}
+      intro={cfg.intro}
+      basePath="/sponsors"
+      group="sponsors"
+      programs={programs}
+      isSignedIn={Boolean(user)}
+      kindFilter={cfg.kind ?? ''}
+      audienceFilter={cfg.audience ?? ''}
+      statusFilter=""
+      sortFilter="deadline"
+      q=""
+    />
+  )}
+</BaseLayout>

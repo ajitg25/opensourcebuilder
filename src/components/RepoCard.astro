@@ -1,0 +1,226 @@
+---
+import type { RepoCardItem } from '../lib/data';
+import { formatRelativeTime } from '../lib/ranking';
+import VoteButton from './VoteButton';
+
+interface Props {
+  item: RepoCardItem;
+  isSignedIn: boolean;
+  authEnabled?: boolean;
+  isDemoMode: boolean;
+}
+
+const { item, isSignedIn, authEnabled = false, isDemoMode } = Astro.props;
+const [owner, repo] = item.fullName.split('/');
+
+const HELP_LABELS: Record<string, string> = {
+  code: 'Code',
+  design: 'Design',
+  testing: 'Testing',
+  docs: 'Docs',
+  feedback: 'Feedback',
+  'ai-credits': 'AI Credits',
+  infra: 'Infra',
+};
+
+const LANG_COLORS: Record<string, string> = {
+  TypeScript: '#3178c6',
+  JavaScript: '#f1e05a',
+  Rust: '#dea584',
+  Go: '#00add8',
+  Python: '#3572a5',
+  Astro: '#ff5d01',
+};
+
+const topIssues = item.items
+  .filter((i) => i.kind === 'issue')
+  .sort((a, b) => {
+    const aPin = item.pinnedIssueNumbers.includes(a.number) ? 1 : 0;
+    const bPin = item.pinnedIssueNumbers.includes(b.number) ? 1 : 0;
+    if (aPin !== bPin) return bPin - aPin;
+    const aHelp = a.labels.some((l) => /help wanted|good first issue/i.test(l)) ? 1 : 0;
+    const bHelp = b.labels.some((l) => /help wanted|good first issue/i.test(l)) ? 1 : 0;
+    return bHelp - aHelp;
+  })
+  .slice(0, 2);
+
+const topPrs = item.items.filter((i) => i.kind === 'pr').slice(0, 1);
+---
+
+<article class="card-surface p-4 transition-colors hover:border-[var(--muted)]/50">
+  <div class="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
+    {/* Desktop left vote column */}
+    <div class="hidden md:block shrink-0 pt-0.5">
+      <VoteButton
+        client:load
+        listingId={item.id}
+        initialCount={item.voteCount}
+        initialVoted={item.hasVoted}
+        isSignedIn={isSignedIn}
+        authEnabled={authEnabled}
+        isOwner={item.isOwner}
+        isDemoMode={isDemoMode}
+        layout="column"
+      />
+    </div>
+
+    <div class="min-w-0 flex-1 space-y-2.5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <img
+              src={item.ownerAvatarUrl}
+              alt={item.ownerLogin}
+              class="h-5 w-5 rounded-full border border-[var(--border)]"
+              loading="lazy"
+            />
+            <a
+              href={`/r/${owner}/${repo}`}
+              class="font-mono-code text-sm font-semibold text-[var(--text)] hover:text-[var(--accent)] truncate"
+            >
+              {item.fullName}
+            </a>
+            <a
+              href={`https://github.com/${item.fullName}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${item.fullName} on GitHub`}
+              class="text-xs text-[var(--muted)] hover:text-[var(--text)]"
+            >
+              GitHub ↗
+            </a>
+            {item.inactiveFlag && (
+              <span class="rounded px-1.5 py-0.5 text-[11px] font-medium bg-[var(--warning-bg)] text-[var(--warning)]">
+                Inactive 60d+
+              </span>
+            )}
+          </div>
+          <p class="mt-1 text-sm text-[var(--text)]/90">{item.pitch}</p>
+        </div>
+
+        {/* Mobile top-right vote button */}
+        <div class="md:hidden shrink-0">
+          <VoteButton
+            client:load
+            listingId={item.id}
+            initialCount={item.voteCount}
+            initialVoted={item.hasVoted}
+            isSignedIn={isSignedIn}
+            authEnabled={authEnabled}
+            isOwner={item.isOwner}
+            isDemoMode={isDemoMode}
+            layout="row"
+          />
+        </div>
+      </div>
+
+      {/* Stuck-on box */}
+      <div class="stuck-box px-3 py-2">
+        <div class="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--accent)]">
+          <span>Stuck on</span>
+          <span class="font-normal normal-case text-[var(--muted)]">
+            updated {formatRelativeTime(item.stuckOnUpdatedAt)}
+          </span>
+        </div>
+        <p class="mt-1 line-clamp-2 text-[13px] text-[var(--text)]/90">{item.stuckOn}</p>
+        <a
+          href={`/r/${owner}/${repo}`}
+          class="mt-1 inline-block text-xs font-medium text-[var(--accent)] hover:underline"
+        >
+          View open issues &amp; PRs →
+        </a>
+      </div>
+
+      {/* Quick preview of open issues & PRs */}
+      {(topIssues.length > 0 || topPrs.length > 0) && (
+        <div class="space-y-1 text-xs">
+          {topIssues.map((iss) => (
+            <div class="flex items-center justify-between gap-2 rounded border border-[var(--border)]/70 bg-[var(--bg)]/60 px-2.5 py-1">
+              <div class="flex min-w-0 items-center gap-2">
+                <span class="font-mono-code text-[11px] text-[var(--accent)]">#{iss.number}</span>
+                <a
+                  href={iss.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="truncate text-[var(--text)] hover:text-[var(--accent)]"
+                >
+                  {iss.title}
+                </a>
+              </div>
+              <div class="flex shrink-0 items-center gap-1">
+                {iss.labels.slice(0, 2).map((label) => (
+                  <span class="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--muted)] border border-[var(--border)]">
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+          {topPrs.map((pr) => (
+            <div class="flex items-center justify-between gap-2 rounded border border-[var(--border)]/70 bg-[var(--bg)]/60 px-2.5 py-1">
+              <div class="flex min-w-0 items-center gap-2">
+                <span class="font-mono-code text-[11px] text-[var(--warning)]">PR #{pr.number}</span>
+                <a
+                  href={pr.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="truncate text-[var(--text)] hover:text-[var(--accent)]"
+                >
+                  {pr.title}
+                </a>
+              </div>
+              {pr.needsReview && (
+                <span class="shrink-0 rounded bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]">
+                  Needs review
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Help chips + meta */}
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          {item.helpTypes.map((ht) => (
+            <a
+              href={`/?help=${ht}`}
+              class={`rounded-md px-2 py-0.5 text-[11px] font-medium border ${
+                ht === 'ai-credits'
+                  ? 'border-[var(--warning)]/40 bg-[var(--warning-bg)] text-[var(--warning)]'
+                  : 'border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent)]'
+              }`}
+            >
+              {HELP_LABELS[ht] ?? ht}
+            </a>
+          ))}
+          {item.tags.slice(0, 3).map((tag) => (
+            <span class="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono-code text-[11px] text-[var(--muted)]">
+              #{tag}
+            </span>
+          ))}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--muted)]">
+          {item.language && (
+            <span class="inline-flex items-center gap-1.5">
+              <span
+                class="h-2.5 w-2.5 rounded-full"
+                style={`background-color: ${LANG_COLORS[item.language] ?? '#8b97a6'}`}
+              />
+              <span>{item.language}</span>
+            </span>
+          )}
+          <span>★ {item.stars}</span>
+          <a href={`/r/${owner}/${repo}?tab=issues`} class="hover:text-[var(--text)]">
+            {item.openIssuesCount} issues
+          </a>
+          <a href={`/r/${owner}/${repo}?tab=prs`} class="hover:text-[var(--text)]">
+            {item.openPrsCount} PRs
+          </a>
+          <span>commit {formatRelativeTime(item.lastCommitAt)}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</article>

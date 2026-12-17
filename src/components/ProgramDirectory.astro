@@ -1,0 +1,241 @@
+---
+import type { ProgramItem } from '../lib/data';
+import { isAuthConfigured } from '../lib/auth';
+import { resolveEnv } from '../lib/env';
+import { formatRelativeTime } from '../lib/ranking';
+import SuggestProgramForm from './SuggestProgramForm';
+import ReportButton from './ReportButton';
+
+const authEnabled = isAuthConfigured(resolveEnv(Astro.locals.runtime?.env));
+
+interface Props {
+  heading: string;
+  intro: string;
+  basePath: string;
+  group: 'sponsors' | 'ambassadors';
+  programs: ProgramItem[];
+  isSignedIn: boolean;
+  kindFilter: string;
+  audienceFilter: string;
+  statusFilter: string;
+  sortFilter: string;
+  q: string;
+}
+
+const {
+  heading,
+  intro,
+  basePath,
+  group,
+  programs,
+  isSignedIn,
+  kindFilter,
+  audienceFilter,
+  statusFilter,
+  sortFilter,
+  q,
+} = Astro.props;
+
+const latestChecked = programs.reduce<Date | null>((acc, p) => {
+  const d = new Date(p.lastCheckedAt);
+  return !acc || d > acc ? d : acc;
+}, null);
+
+function deadlineInfo(p: ProgramItem): { label: string; tone: 'open' | 'warning' | 'rolling' | 'closed' } {
+  if (p.status === 'closed' || p.status === 'paused') {
+    return { label: p.status === 'paused' ? 'Paused' : 'Closed', tone: 'closed' };
+  }
+  if (!p.deadline) {
+    return { label: 'Rolling', tone: 'rolling' };
+  }
+  const daysLeft = Math.ceil((new Date(p.deadline).getTime() - Date.now()) / 86_400_000);
+  if (daysLeft <= 0) return { label: 'Closed', tone: 'closed' };
+  if (daysLeft <= 14) return { label: `Closes ${p.deadline}`, tone: 'warning' };
+  return { label: `Due ${p.deadline}`, tone: 'open' };
+}
+
+function isOlderThan45Days(dateStr: string): boolean {
+  return Date.now() - new Date(dateStr).getTime() > 45 * 86_400_000;
+}
+
+const KIND_OPTIONS =
+  group === 'sponsors'
+    ? [
+        { value: '', label: 'All types' },
+        { value: 'sponsorship', label: 'Sponsorship' },
+        { value: 'grant', label: 'Grant' },
+        { value: 'credits', label: 'AI / Cloud Credits' },
+        { value: 'license', label: 'Free Licenses' },
+      ]
+    : [
+        { value: '', label: 'All types' },
+        { value: 'ambassador', label: 'Ambassador' },
+        { value: 'creator', label: 'Creator' },
+      ];
+---
+
+<div class="space-y-6">
+  <div class="border-b border-[var(--border)] pb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight text-[var(--text)]">{heading}</h1>
+      <p class="mt-1 text-sm text-[var(--muted)]">{intro}</p>
+    </div>
+    <div class="text-xs text-[var(--muted)]">
+      {latestChecked && (
+        <span>
+          Last full review:{' '}
+          <strong class="text-[var(--text)]">
+            {latestChecked.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+          </strong>
+        </span>
+      )}
+    </div>
+  </div>
+
+  {/* Quick collection links */}
+  <div class="flex flex-wrap items-center gap-2 text-xs">
+    {group === 'sponsors' ? (
+      <>
+        <a href="/sponsors" class="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 hover:border-[var(--accent-border)]">All sponsors</a>
+        <a href="/sponsors/credits" class="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 hover:border-[var(--accent-border)]">AI &amp; Cloud Credits</a>
+        <a href="/sponsors/for-students" class="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 hover:border-[var(--accent-border)]">For Students</a>
+        <a href="/sponsors/closing-soon" class="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 hover:border-[var(--accent-border)]">With Deadlines</a>
+      </>
+    ) : (
+      <>
+        <a href="/ambassadors" class="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 hover:border-[var(--accent-border)]">All ambassadors</a>
+        <a href="/ambassadors/developer-tools" class="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 hover:border-[var(--accent-border)]">Developer Tools</a>
+        <a href="/ambassadors/for-students" class="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 hover:border-[var(--accent-border)]">Student Programs</a>
+      </>
+    )}
+  </div>
+
+  {/* Filter bar */}
+  <form method="get" action={basePath} class="card-surface p-3 flex flex-wrap items-center gap-2.5 text-xs">
+    <input
+      type="search"
+      name="q"
+      value={q}
+      placeholder="Filter by name, company, perk..."
+      class="h-8 min-w-[200px] flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-[var(--text)]"
+    />
+    <select name="kind" onchange="this.form.submit()" class="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[var(--text)]">
+      {KIND_OPTIONS.map((opt) => (
+        <option value={opt.value} selected={kindFilter === opt.value}>{opt.label}</option>
+      ))}
+    </select>
+    <select name="audience" onchange="this.form.submit()" class="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[var(--text)]">
+      <option value="">All audiences</option>
+      <option value="individuals" selected={audienceFilter === 'individuals'}>Individuals</option>
+      <option value="projects" selected={audienceFilter === 'projects'}>Projects</option>
+      <option value="students" selected={audienceFilter === 'students'}>Students</option>
+      <option value="companies" selected={audienceFilter === 'companies'}>Companies</option>
+    </select>
+    <select name="status" onchange="this.form.submit()" class="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[var(--text)]">
+      <option value="">All statuses</option>
+      <option value="open" selected={statusFilter === 'open'}>Open</option>
+      <option value="closing" selected={statusFilter === 'closing'}>Closing soon</option>
+      <option value="closed" selected={statusFilter === 'closed'}>Closed</option>
+      <option value="paused" selected={statusFilter === 'paused'}>Paused</option>
+    </select>
+    <select name="sort" onchange="this.form.submit()" class="h-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[var(--text)]">
+      <option value="deadline" selected={sortFilter !== 'checked'}>Sort: Deadline</option>
+      <option value="checked" selected={sortFilter === 'checked'}>Sort: Recently checked</option>
+    </select>
+  </form>
+
+  {/* Program list */}
+  {programs.length === 0 ? (
+    <div class="card-surface p-8 text-center text-sm text-[var(--muted)]">
+      No programs match your current filters.{' '}
+      <a href={basePath} class="text-[var(--accent)] hover:underline">Reset filters</a>
+    </div>
+  ) : (
+    <div class="space-y-2.5">
+      {programs.map((prog) => {
+        const dl = deadlineInfo(prog);
+        const stale = isOlderThan45Days(prog.lastCheckedAt);
+        const domain = (() => {
+          try {
+            return new URL(prog.sourceUrl).hostname;
+          } catch {
+            return 'github.com';
+          }
+        })();
+        return (
+          <article class="card-surface p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <img
+                  src={`https://www.google.com/s2/favicons?domain=${domain}&sz=32`}
+                  alt=""
+                  class="h-4 w-4 rounded-sm"
+                  loading="lazy"
+                />
+                <a
+                  href={`/programs/${prog.slug}`}
+                  class="text-sm font-semibold text-[var(--text)] hover:text-[var(--accent)]"
+                >
+                  {prog.name}
+                </a>
+                <span class="text-xs text-[var(--muted)]">by {prog.company}</span>
+                <span class="rounded border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--muted)]">
+                  {prog.kind}
+                </span>
+                <span
+                  class={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                    dl.tone === 'open'
+                      ? 'bg-[var(--accent-bg)] text-[var(--accent)]'
+                      : dl.tone === 'warning'
+                        ? 'bg-[var(--warning-bg)] text-[var(--warning)]'
+                        : dl.tone === 'closed'
+                          ? 'bg-[var(--danger-bg)] text-[var(--danger)]'
+                          : 'bg-[var(--bg)] text-[var(--muted)] border border-[var(--border)]'
+                  }`}
+                >
+                  {dl.label}
+                </span>
+              </div>
+
+              <p class="text-xs text-[var(--text)]/90">{prog.benefits}</p>
+
+              <div class="flex flex-wrap items-center gap-3 text-[11px] text-[var(--muted)]">
+                <span>For: {prog.audience.join(', ')}</span>
+                <span>· Checked {formatRelativeTime(prog.lastCheckedAt)}</span>
+                {stale && <span class="text-[var(--warning)]">· May be out of date</span>}
+                <ReportButton
+                  client:load
+                  targetType="program"
+                  targetId={String(prog.id)}
+                  label="Report outdated"
+                  isSignedIn={isSignedIn}
+                  authEnabled={authEnabled}
+                  isOutdatedMode={true}
+                />
+              </div>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-2">
+              <a
+                href={`/programs/${prog.slug}`}
+                class="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:border-[var(--accent-border)]"
+              >
+                Details
+              </a>
+              <a
+                href={prog.applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[#0B0F14] hover:opacity-90"
+              >
+                Apply ↗
+              </a>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  )}
+
+  <SuggestProgramForm client:load isSignedIn={isSignedIn} authEnabled={authEnabled} />
+</div>
