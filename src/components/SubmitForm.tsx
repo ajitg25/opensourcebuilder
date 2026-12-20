@@ -137,9 +137,42 @@ export default function SubmitForm({
     });
   }
 
+  // Everything standing between the form and publishing, in words the builder can act on.
+  function publishProblems(): string[] {
+    const problems: string[] = [];
+    if (!repoInput.trim()) problems.push('Pick or paste a repository.');
+    if (visibility === 'public' && checkResult && !checkResult.ok) {
+      const fixes: Record<keyof GitHubSubmitCheckResult['checks'], string> = {
+        existsAndPublic: 'GitHub cannot see this repository. Check the address and that it is public.',
+        hasOpenSourceLicense:
+          'No open-source license found. Add a LICENSE file (MIT, for example) on GitHub, then press "Check repo" again.',
+        notFork: 'This repository is a fork. Only original repositories can be listed.',
+        notArchived: 'This repository is archived. Unarchive it on GitHub first.',
+        activeLast90Days: 'No commit in the last 90 days. Push one, then check again.',
+        hasPushAccess: 'You need to own this repository or have push access to it.',
+      };
+      const failed = (Object.keys(fixes) as Array<keyof typeof fixes>).filter((key) => !checkResult.checks[key]);
+      // A missing repository fails every check, so only say the first thing that is wrong.
+      if (!checkResult.checks.existsAndPublic) problems.push(fixes.existsAndPublic);
+      else problems.push(...failed.map((key) => fixes[key]));
+      if (failed.length === 0) problems.push(checkResult.error ?? 'This repository did not pass the checks.');
+    }
+    if (!xHandle.trim()) problems.push('Add your X handle so people can reach you.');
+    if (!pitch.trim()) problems.push('Add a repo description.');
+    if (!stuckOn.trim()) problems.push('Say what you are stuck on.');
+    if (helpTypes.length === 0) problems.push('Pick at least one kind of help.');
+    return problems;
+  }
+
   async function handlePublish(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
+    const problems = publishProblems();
+    if (problems.length > 0) {
+      setSubmitting(false);
+      setError(problems.join('\n'));
+      return;
+    }
     setError(null);
 
     const tags = tagsText
@@ -465,7 +498,7 @@ export default function SubmitForm({
               ].map((c) => (
                 <div key={c.label} className="flex items-center gap-2">
                   {c.ok ? (
-                    <CheckCircle2 className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 text-[var(--success)] shrink-0" />
                   ) : (
                     <AlertCircle className="h-4 w-4 text-[var(--danger)] shrink-0" />
                   )}
@@ -618,7 +651,10 @@ export default function SubmitForm({
         )}
 
         {error && (
-          <div className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-[var(--danger)]">
+          <div
+            role="alert"
+            ref={(el) => el?.scrollIntoView({ block: 'nearest' })}
+            className="whitespace-pre-line rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-[var(--danger)]">
             {error}
           </div>
         )}
@@ -633,7 +669,7 @@ export default function SubmitForm({
           </p>
           <button
             type="submit"
-            disabled={submitting || (visibility === 'public' && checkResult !== null && !checkResult.ok)}
+            disabled={submitting}
             className="rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:opacity-90 cursor-pointer disabled:opacity-50"
           >
             {submitting ? 'Publishing...' : 'Publish repo'}

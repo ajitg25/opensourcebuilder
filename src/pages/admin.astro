@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AdminDashboard from '../components/AdminDashboard';
+import { getAnalytics } from '../lib/analytics';
 import { getSessionUser, isAdminUser } from '../lib/auth';
 import { getAdminDashboardData } from '../lib/data';
 import { resolveEnv } from '../lib/env';
@@ -14,6 +15,18 @@ if (!authorized) {
 }
 
 const data = authorized ? await getAdminDashboardData(env) : null;
+const stats = authorized ? await getAnalytics(env) : null;
+const peak = Math.max(1, ...(stats?.daily.map((d) => d.visitors) ?? []));
+const cards = stats
+  ? [
+      { label: 'Visitors today', value: stats.visitorsToday },
+      { label: 'Visitors, 7 days', value: stats.visitors7d },
+      { label: 'Visitors, 30 days', value: stats.visitors30d },
+      { label: 'Page views, 30 days', value: stats.views30d },
+      { label: 'Signed-up users', value: stats.signedUpUsers },
+      { label: 'New users, 7 days', value: stats.newUsers7d },
+    ]
+  : [];
 ---
 
 <BaseLayout
@@ -28,6 +41,44 @@ const data = authorized ? await getAdminDashboardData(env) : null;
       Moderation queue, reports, sponsor &amp; ambassador listings, and GitHub refresh health.
     </p>
   </div>
+
+  {authorized && (
+    <section class="mb-8" aria-labelledby="visitors">
+      <h2 id="visitors" class="mb-3 text-2xl font-bold">Visitors</h2>
+      {!stats ? (
+        <div class="card-surface p-5 text-sm text-[var(--muted)]">
+          Visitor counting is not set up yet. Run <code class="font-mono-code">drizzle/0003_add_page_visits.sql</code> on your database.
+        </div>
+      ) : (
+        <>
+          <dl class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+            {cards.map((card) => (
+              <div class="card-surface p-4">
+                <dt class="text-xs text-[var(--muted)]">{card.label}</dt>
+                <dd class="mt-1 font-mono-code text-2xl font-bold tabular-nums">{card.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {stats.daily.length > 0 && (
+            <ul class="card-surface mt-3 space-y-1.5 p-4 text-xs">
+              {stats.daily.map((d) => (
+                <li class="flex items-center gap-3">
+                  <span class="w-20 shrink-0 font-mono-code text-[var(--muted)]">{d.day.slice(5)}</span>
+                  <span class="h-3 flex-1">
+                    <span class="block h-full rounded-full bg-[var(--accent)]" style={`width: ${(d.visitors / peak) * 100}%`} />
+                  </span>
+                  <span class="w-32 shrink-0 text-right tabular-nums">{d.visitors} visitors, {d.views} views</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p class="mt-2 text-xs text-[var(--muted)]">
+            A visitor is counted once per day (UTC). Someone who returns on three days counts three times in the longer totals.
+          </p>
+        </>
+      )}
+    </section>
+  )}
 
   {!data ? (
     <div class="card-surface p-8 text-center text-sm text-[var(--muted)]">

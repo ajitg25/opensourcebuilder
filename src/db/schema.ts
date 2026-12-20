@@ -268,3 +268,14 @@ export const auditLog = pgTable('audit_log', {
   detail: jsonb('detail').$type<Record<string, unknown>>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// One row per anonymous visitor per day; `visitor` is a daily-salted hash, never an IP.
+export const pageVisits = pgTable(
+  'page_visits',
+  {
+    day: date('day').notNull(),
+    visitor: text('visitor').notNull(),
+    views: integer('views').notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.visitor] })]
+);
