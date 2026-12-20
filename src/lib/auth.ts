@@ -17,6 +17,18 @@ export interface SessionUser {
   bannedAt: Date | null;
 }
 
+const ADMIN_GITHUB_ALLOWLIST = new Set(['ajitg25']);
+const ADMIN_EMAIL_ALLOWLIST = new Set(['ajitg131@gmail.com']);
+
+export function isAdminUser(
+  user?: Pick<SessionUser, 'githubLogin' | 'email'> | null
+): boolean {
+  if (!user) return false;
+  const login = (user.githubLogin ?? '').trim().toLowerCase();
+  const email = (user.email ?? '').trim().toLowerCase();
+  return ADMIN_GITHUB_ALLOWLIST.has(login) || ADMIN_EMAIL_ALLOWLIST.has(email);
+}
+
 export function isAuthConfigured(env?: Env): boolean {
   return Boolean(
     env?.DATABASE_URL && env?.GITHUB_CLIENT_ID && env?.GITHUB_CLIENT_SECRET && env?.BETTER_AUTH_SECRET
@@ -29,12 +41,6 @@ export function createAuth(env: Env, originUrl?: string) {
   }
 
   const db = getDb(env.DATABASE_URL);
-  const adminLogins = new Set(
-    (env.ADMIN_GITHUB_LOGINS ?? '')
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean)
-  );
 
   return betterAuth({
     database: drizzleAdapter(db, {
@@ -82,6 +88,7 @@ export function createAuth(env: Env, originUrl?: string) {
           const raw = profile as unknown as {
             id?: number;
             login?: string;
+            email?: string;
             avatar_url?: string;
             created_at?: string;
             public_repos?: number;
@@ -92,7 +99,7 @@ export function createAuth(env: Env, originUrl?: string) {
           const followers = Number(raw.followers ?? 0);
           const login = raw.login ?? '';
           const trusted = isTrustedGitHubAccount({ ghCreatedAt, publicRepos, followers });
-          const role = adminLogins.has(login.toLowerCase()) ? 'admin' : 'user';
+          const role = isAdminUser({ githubLogin: login, email: raw.email ?? '' }) ? 'admin' : 'user';
 
           return {
             githubId: raw.id ?? null,

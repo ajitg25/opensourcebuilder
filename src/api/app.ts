@@ -6,6 +6,7 @@ import {
   createAuth,
   ensureGuestUser,
   getSessionUser,
+  isAdminUser,
   isAuthConfigured,
   readCookieValue,
   type SessionUser,
@@ -861,7 +862,7 @@ apiApp.post('/reports', async (c) => {
 apiApp.post('/admin/listings/:id/decision', async (c) => {
   const user = c.get('user');
   const env = c.get('env');
-  if (!user || user.role !== 'admin') return c.json({ error: 'Forbidden' }, 403);
+  if (!user || !isAdminUser(user)) return c.json({ error: 'Forbidden' }, 403);
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
   const id = Number(c.req.param('id'));
@@ -894,7 +895,7 @@ apiApp.post('/admin/listings/:id/decision', async (c) => {
 apiApp.post('/admin/suggestions/:id/decision', async (c) => {
   const user = c.get('user');
   const env = c.get('env');
-  if (!user || user.role !== 'admin') return c.json({ error: 'Forbidden' }, 403);
+  if (!user || !isAdminUser(user)) return c.json({ error: 'Forbidden' }, 403);
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
   const id = Number(c.req.param('id'));
@@ -912,7 +913,7 @@ apiApp.post('/admin/suggestions/:id/decision', async (c) => {
 apiApp.post('/admin/reports/:id/decision', async (c) => {
   const user = c.get('user');
   const env = c.get('env');
-  if (!user || user.role !== 'admin') return c.json({ error: 'Forbidden' }, 403);
+  if (!user || !isAdminUser(user)) return c.json({ error: 'Forbidden' }, 403);
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
   const id = Number(c.req.param('id'));
@@ -930,7 +931,7 @@ apiApp.post('/admin/reports/:id/decision', async (c) => {
 apiApp.post('/admin/programs/:id/checked', async (c) => {
   const user = c.get('user');
   const env = c.get('env');
-  if (!user || user.role !== 'admin') return c.json({ error: 'Forbidden' }, 403);
+  if (!user || !isAdminUser(user)) return c.json({ error: 'Forbidden' }, 403);
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
   const id = Number(c.req.param('id'));
@@ -950,7 +951,7 @@ apiApp.post('/admin/programs/:id/checked', async (c) => {
 apiApp.post('/admin/programs', async (c) => {
   const user = c.get('user');
   const env = c.get('env');
-  if (!user || user.role !== 'admin') return c.json({ error: 'Forbidden' }, 403);
+  if (!user || !isAdminUser(user)) return c.json({ error: 'Forbidden' }, 403);
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
   const body = (await c.req.json().catch(() => ({}))) as {

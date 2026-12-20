@@ -1,5 +1,5 @@
-import { CheckCircle2, Circle, AlertCircle, Loader2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CheckCircle2, Circle, AlertCircle, Loader2, Search, ChevronDown } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { HelpType } from '@/db/schema';
 import type { GitHubSubmitCheckResult } from '@/lib/github';
 
@@ -36,6 +36,9 @@ export default function SubmitForm({
   const [userRepos, setUserRepos] = useState<UserRepoOption[]>([]);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [repoInput, setRepoInput] = useState(initialRepo);
+  const [repoMenuOpen, setRepoMenuOpen] = useState(false);
+  const [isFilteringRepos, setIsFilteringRepos] = useState(false);
+  const repoPickerRef = useRef<HTMLDivElement>(null);
   const [languageInput, setLanguageInput] = useState('');
   const [githubHandle, setGithubHandle] = useState(userLogin ?? '');
   const [xHandle, setXHandle] = useState(initialXHandle ?? '');
@@ -61,6 +64,29 @@ export default function SubmitForm({
       })
       .catch(() => {});
   }, [authEnabled, userLogin]);
+
+  useEffect(() => {
+    if (!repoMenuOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (repoPickerRef.current && !repoPickerRef.current.contains(e.target as Node)) {
+        setRepoMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [repoMenuOpen]);
+
+  const filteredUserRepos = isFilteringRepos
+    ? userRepos.filter((r) => {
+        const q = repoInput.trim().toLowerCase();
+        if (!q) return true;
+        return (
+          r.fullName.toLowerCase().includes(q) ||
+          (r.language ?? '').toLowerCase().includes(q) ||
+          (r.description ?? '').toLowerCase().includes(q)
+        );
+      })
+    : userRepos;
 
   async function runCheck(targetRepo?: string) {
     const repoToCheck = (targetRepo ?? repoInput).trim();
@@ -283,51 +309,127 @@ export default function SubmitForm({
             )}
           </div>
 
-          {visibility === 'public' && userRepos.length > 0 && (
-            <div>
-              <label className="block text-xs font-medium text-[var(--muted)] mb-1">
-                Quick pick from your public GitHub repos
-              </label>
-              <select
-                value={repoInput}
-                onChange={(e) => {
-                  setRepoInput(e.target.value);
-                  if (e.target.value) runCheck(e.target.value);
-                }}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
-              >
-                <option value="">Select a repository...</option>
-                {userRepos.map((r) => (
-                  <option key={r.id} value={r.fullName}>
-                    {r.fullName} ({r.language ?? 'Code'} · ★ {r.stars})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-medium text-[var(--muted)] mb-1">
+          <div ref={repoPickerRef} className="relative">
+            <label htmlFor="repo-input" className="block text-xs font-medium text-[var(--muted)] mb-1">
               {visibility === 'public' ? (
-                <>Or paste a GitHub repository URL or <code className="font-mono-code">owner/repo</code></>
+                userRepos.length > 0 ? (
+                  <>Search your GitHub repos or paste a URL / <code className="font-mono-code">owner/repo</code></>
+                ) : (
+                  <>Paste a GitHub repository URL or <code className="font-mono-code">owner/repo</code></>
+                )
               ) : (
                 <>Repository name (<code className="font-mono-code">owner/repo</code>)</>
               )}
             </label>
             <div className="flex gap-2">
-              <input
-                type="text"
-                value={repoInput}
-                onChange={(e) => setRepoInput(e.target.value)}
-                placeholder={visibility === 'public' ? 'https://github.com/owner/repo' : 'owner/my-private-repo'}
-                className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono-code text-sm text-[var(--text)]"
-              />
+              <div className="relative flex-1">
+                {visibility === 'public' && userRepos.length > 0 && (
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true" />
+                )}
+                <input
+                  id="repo-input"
+                  type="text"
+                  value={repoInput}
+                  autoComplete="off"
+                  role={visibility === 'public' && userRepos.length > 0 ? 'combobox' : undefined}
+                  aria-expanded={visibility === 'public' && userRepos.length > 0 ? repoMenuOpen : undefined}
+                  aria-controls={visibility === 'public' && userRepos.length > 0 ? 'user-repo-listbox' : undefined}
+                  onFocus={() => {
+                    if (visibility === 'public' && userRepos.length > 0) {
+                      setIsFilteringRepos(false);
+                      setRepoMenuOpen(true);
+                    }
+                  }}
+                  onChange={(e) => {
+                    setRepoInput(e.target.value);
+                    if (visibility === 'public' && userRepos.length > 0) {
+                      setIsFilteringRepos(true);
+                      setRepoMenuOpen(true);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setRepoMenuOpen(false);
+                    }
+                  }}
+                  placeholder={
+                    visibility === 'public'
+                      ? userRepos.length > 0
+                        ? 'Search repos or paste owner/repo...'
+                        : 'https://github.com/owner/repo'
+                      : 'owner/my-private-repo'
+                  }
+                  className={`w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] py-2 font-mono-code text-sm text-[var(--text)] focus:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25 ${
+                    visibility === 'public' && userRepos.length > 0 ? 'pl-9 pr-9' : 'px-3'
+                  }`}
+                />
+                {visibility === 'public' && userRepos.length > 0 && (
+                  <button
+                    type="button"
+                    aria-label={repoMenuOpen ? 'Hide repositories' : 'Show repositories'}
+                    onClick={() => {
+                      setIsFilteringRepos(false);
+                      setRepoMenuOpen((open) => !open);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+                  >
+                    <ChevronDown className={`h-4 w-4 transition-transform ${repoMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                )}
+
+                {visibility === 'public' && userRepos.length > 0 && repoMenuOpen && (
+                  <div
+                    id="user-repo-listbox"
+                    role="listbox"
+                    className="absolute left-0 right-0 top-full z-20 mt-1.5 max-h-60 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] py-1 shadow-xl"
+                  >
+                    {filteredUserRepos.length === 0 ? (
+                      <div className="px-3 py-2.5 text-xs text-[var(--muted)]">
+                        No matching repos found. Click <strong className="text-[var(--text)]">Check repo</strong> to verify manually.
+                      </div>
+                    ) : (
+                      filteredUserRepos.map((r) => {
+                        const selected = r.fullName.toLowerCase() === repoInput.trim().toLowerCase();
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              setRepoInput(r.fullName);
+                              setIsFilteringRepos(false);
+                              setRepoMenuOpen(false);
+                              runCheck(r.fullName);
+                            }}
+                            className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[var(--accent-bg)] text-[var(--accent-soft)]'
+                                : 'text-[var(--text)] hover:bg-[var(--surface)]'
+                            }`}
+                          >
+                            <span className="min-w-0 flex-1 truncate font-mono-code text-xs sm:text-sm">
+                              {r.fullName}
+                            </span>
+                            <span className="shrink-0 text-xs text-[var(--muted)]">
+                              {r.language ?? 'Code'} · ★ {r.stars}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
               {visibility === 'public' && (
                 <button
                   type="button"
-                  onClick={() => runCheck()}
+                  onClick={() => {
+                    setRepoMenuOpen(false);
+                    runCheck();
+                  }}
                   disabled={checking || !repoInput.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--muted)]/60 cursor-pointer disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--muted)]/60 cursor-pointer disabled:opacity-50"
                 >
                   {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>{checking ? 'Checking...' : 'Check repo'}</span>

@@ -2,8 +2,9 @@
 import '../styles/global.css';
 import ThemeToggle from '../components/ThemeToggle';
 import AuthSignInButton from '../components/AuthSignInButton';
+import AuthSignOutButton from '../components/AuthSignOutButton';
 import XHandlePrompt from '../components/XHandlePrompt';
-import { isAuthConfigured, type SessionUser } from '../lib/auth';
+import { isAdminUser, isAuthConfigured, type SessionUser } from '../lib/auth';
 import { resolveEnv } from '../lib/env';
 
 interface Props {
@@ -137,7 +138,7 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
 
           {user ? (
             <div class="flex items-center gap-2">
-              {user.role === 'admin' && (
+              {isAdminUser(user) && (
                 <a
                   href="/admin"
                   class="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs font-medium text-[var(--warning)] hover:text-[var(--text)]"
@@ -157,6 +158,7 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
                 />
                 <span class="hidden sm:inline font-mono-code">@{user.githubLogin ?? user.name}</span>
               </a>
+              <AuthSignOutButton client:load compact={true} />
             </div>
           ) : authEnabled ? (
             <AuthSignInButton client:load callbackURL={Astro.url.pathname} compact={true} />

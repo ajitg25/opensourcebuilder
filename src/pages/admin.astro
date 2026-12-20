@@ -1,18 +1,19 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AdminDashboard from '../components/AdminDashboard';
-import { getSessionUser } from '../lib/auth';
+import { getSessionUser, isAdminUser } from '../lib/auth';
 import { getAdminDashboardData } from '../lib/data';
 import { resolveEnv } from '../lib/env';
 
 const env = resolveEnv(Astro.locals.runtime?.env);
 const user = await getSessionUser(Astro.request, env);
+const authorized = isAdminUser(user);
 
-if (!user || user.role !== 'admin') {
+if (!authorized) {
   Astro.response.status = 403;
 }
 
-const data = user?.role === 'admin' ? await getAdminDashboardData(env) : null;
+const data = authorized ? await getAdminDashboardData(env) : null;
 ---
 
 <BaseLayout
@@ -30,7 +31,7 @@ const data = user?.role === 'admin' ? await getAdminDashboardData(env) : null;
 
   {!data ? (
     <div class="card-surface p-8 text-center text-sm text-[var(--muted)]">
-      Admin access required. Sign in with an account listed in <code class="font-mono-code">ADMIN_GITHUB_LOGINS</code>.
+      Admin access is restricted to the site owner (<code class="font-mono-code">@ajitg25</code> / <code class="font-mono-code">ajitg131@gmail.com</code>).
     </div>
   ) : (
     <AdminDashboard
