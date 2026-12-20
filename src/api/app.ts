@@ -15,7 +15,7 @@ import {
   listUserPublicRepos,
   parseGitHubRepoInput,
 } from '@/lib/github';
-import { computeTrendingScore, shouldHoldForModeration } from '@/lib/ranking';
+import { computeTrendingScore, normalizeXHandle, shouldHoldForModeration } from '@/lib/ranking';
 import type { HelpType, ProgramAudience, ProgramKind, ProgramStatus } from '@/db/schema';
 import { getProgramsList } from '@/lib/data';
 import { callNeonGatewayModel, isAiGatewayConfigured, listBranchModels } from '@/lib/ai';
@@ -47,7 +47,8 @@ async function getUserGitHubToken(env: Env, userId: string): Promise<string | nu
 
 async function resolveActor(
   c: Context<{ Variables: Variables }>,
-  githubHandle?: string | null
+  githubHandle?: string | null,
+  xHandle?: string | null
 ): Promise<{
   userId: string;
   trusted: boolean;
@@ -73,7 +74,7 @@ async function resolveActor(
     guestId = `guest_${crypto.randomUUID()}`;
     c.header('Set-Cookie', `os_voter_id=${guestId}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`);
   }
-  await ensureGuestUser(env, guestId, githubHandle);
+  await ensureGuestUser(env, guestId, githubHandle, normalizeXHandle(xHandle));
   return {
     userId: guestId,
     trusted: true,
@@ -183,6 +184,28 @@ apiApp.get('/me', (c) => {
   return c.json({ user });
 });
 
+apiApp.patch('/me', async (c) => {
+  const user = c.get('user');
+  const env = c.get('env');
+  if (!user) return c.json({ error: 'Sign in required' }, 401);
+  if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
+
+  const body = (await c.req.json().catch(() => ({}))) as { xHandle?: string | null };
+  const raw = typeof body.xHandle === 'string' ? body.xHandle.trim() : '';
+  const xHandle = raw ? normalizeXHandle(raw) : null;
+  if (raw && !xHandle) {
+    return c.json({ error: 'Enter a valid X handle (1–15 letters, numbers, or underscores).' }, 400);
+  }
+
+  const db = getDb(env.DATABASE_URL);
+  await db
+    .update(schema.user)
+    .set({ xHandle, updatedAt: new Date() })
+    .where(eq(schema.user.id, user.id));
+
+  return c.json({ ok: true, xHandle });
+});
+
 apiApp.delete('/me', async (c) => {
   const user = c.get('user');
   const env = c.get('env');
@@ -227,13 +250,24 @@ apiApp.post('/repos/check', async (c) => {
   return c.json(result);
 });
 
+async function makePrivateRepoId(fullName: string): Promise<number> {
+  const bytes = new TextEncoder().encode(`private:${fullName.toLowerCase()}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const view = new DataView(digest);
+  const positive = view.getUint32(0, false) & 0x7fffffff;
+  return -(positive || 1);
+}
+
 apiApp.post('/listings', async (c) => {
   const env = c.get('env');
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
   const body = (await c.req.json().catch(() => ({}))) as {
     repo?: string;
+    visibility?: 'public' | 'private';
+    language?: string;
     githubHandle?: string;
+    xHandle?: string;
     pitch?: string;
     stuckOn?: string;
     helpTypes?: HelpType[];
@@ -241,16 +275,24 @@ apiApp.post('/listings', async (c) => {
     pinnedIssues?: number[];
   };
 
-  const actor = await resolveActor(c, body.githubHandle);
+  const normalizedX = typeof body.xHandle === 'string' && body.xHandle.trim()
+    ? normalizeXHandle(body.xHandle)
+    : null;
+  if (typeof body.xHandle === 'string' && body.xHandle.trim() && !normalizedX) {
+    return c.json({ error: 'Enter a valid X handle (1–15 letters, numbers, or underscores).' }, 400);
+  }
+
+  const actor = await resolveActor(c, body.githubHandle, normalizedX);
   if (!actor) return c.json({ error: 'Sign in required' }, 401);
 
   const parsed = parseGitHubRepoInput(body.repo ?? '');
-  if (!parsed) return c.json({ error: 'Invalid GitHub repository.' }, 400);
+  if (!parsed) return c.json({ error: 'Enter a valid GitHub URL or owner/repo.' }, 400);
 
+  const isPrivate = body.visibility === 'private';
   const pitch = (body.pitch ?? '').trim();
   const stuckOn = (body.stuckOn ?? '').trim();
-  if (!pitch || pitch.length > 100) {
-    return c.json({ error: 'Pitch is required and must be 100 characters or fewer.' }, 400);
+  if (!pitch || pitch.length > 200) {
+    return c.json({ error: 'Repository description is required and must be 200 characters or fewer.' }, 400);
   }
   if (!stuckOn || stuckOn.length > 500) {
     return c.json({ error: 'Stuck-on note is required and must be 500 characters or fewer.' }, 400);
@@ -268,6 +310,25 @@ apiApp.post('/listings', async (c) => {
 
   const db = getDb(env.DATABASE_URL);
 
+  if (!normalizedX) {
+    if (actor.isGuest) {
+      return c.json({ error: 'Your X (Twitter) handle is required so collaborators can reach out.' }, 400);
+    }
+    const existingUser = await db
+      .select({ xHandle: schema.user.xHandle })
+      .from(schema.user)
+      .where(eq(schema.user.id, actor.userId))
+      .limit(1);
+    if (!existingUser[0]?.xHandle) {
+      return c.json({ error: 'Your X (Twitter) handle is required so collaborators can reach out.' }, 400);
+    }
+  } else {
+    await db
+      .update(schema.user)
+      .set({ xHandle: normalizedX, updatedAt: new Date() })
+      .where(eq(schema.user.id, actor.userId));
+  }
+
   if (!actor.isGuest) {
     // Max 3 active listings per user
     const activeCountRows = await db
@@ -284,21 +345,70 @@ apiApp.post('/listings', async (c) => {
     }
   }
 
-  const check = await checkRepoForSubmit(
-    parsed.fullName,
-    actor.token,
-    actor.login,
-    actor.isGuest
-  );
-  if (!check.ok || !check.repo) {
-    return c.json({ error: check.error ?? 'Repository did not pass eligibility checks.', checks: check.checks }, 400);
+  const now = new Date();
+  let repoId: number;
+  let fullName = parsed.fullName;
+  let stars = 0;
+  let forks = 0;
+  let language: string | null = (body.language ?? '').trim().slice(0, 40) || null;
+  let licenseSpdx: string | null = null;
+  let pushedAtIso = now.toISOString();
+  let archived = false;
+  let etag: string | null = null;
+  let items: Array<{
+    kind: 'issue' | 'pr';
+    number: number;
+    title: string;
+    url: string;
+    authorLogin: string;
+    labels: string[];
+    comments: number;
+    createdAt: string;
+    updatedAt: string;
+    draft: boolean;
+    needsReview: boolean;
+  }> = [];
+  let repoCreatedAt: string | undefined;
+  let hasReadme: boolean | undefined;
+
+  if (isPrivate) {
+    repoId = await makePrivateRepoId(fullName);
+  } else {
+    const check = await checkRepoForSubmit(
+      parsed.fullName,
+      actor.token,
+      actor.login,
+      actor.isGuest
+    );
+    if (!check.ok || !check.repo) {
+      return c.json(
+        {
+          error: check.error ?? 'Repository did not pass eligibility checks.',
+          checks: check.checks,
+          notAccessibleOrPrivate: check.notAccessibleOrPrivate ?? false,
+        },
+        400
+      );
+    }
+    repoId = check.repo.id;
+    fullName = check.repo.fullName;
+    stars = check.repo.stars;
+    forks = check.repo.forks;
+    language = check.repo.language;
+    licenseSpdx = check.repo.licenseSpdx;
+    pushedAtIso = check.repo.pushedAt;
+    archived = check.repo.archived;
+    etag = check.repo.etag;
+    items = check.items;
+    repoCreatedAt = check.repo.createdAt;
+    hasReadme = check.repo.hasReadme;
   }
 
   // Check duplicate / 30-day re-list block
   const existing = await db
     .select()
     .from(schema.listings)
-    .where(eq(schema.listings.ghRepoId, check.repo.id))
+    .where(eq(schema.listings.ghRepoId, repoId))
     .limit(1);
 
   if (existing.length > 0) {
@@ -315,17 +425,16 @@ apiApp.post('/listings', async (c) => {
   const modCheck = shouldHoldForModeration({
     pitch,
     stuckOn,
-    repoCreatedAt: check.repo.createdAt,
-    hasReadme: check.repo.hasReadme,
+    repoCreatedAt,
+    hasReadme,
   });
 
   const autoApprove = !modCheck.hold;
   const status = autoApprove ? 'live' : 'pending';
-  const now = new Date();
   const initialScore = computeTrendingScore({
     trustedVotesLast30d: 0,
     createdAt: now,
-    lastCommitAt: check.repo.pushedAt,
+    lastCommitAt: pushedAtIso,
     stuckOnUpdatedAt: now,
   });
 
@@ -333,8 +442,9 @@ apiApp.post('/listings', async (c) => {
     .insert(schema.listings)
     .values({
       ownerUserId: actor.userId,
-      ghRepoId: check.repo.id,
-      fullName: check.repo.fullName,
+      ghRepoId: repoId,
+      fullName,
+      isPrivate,
       pitch,
       stuckOn,
       stuckOnUpdatedAt: now,
@@ -347,7 +457,8 @@ apiApp.post('/listings', async (c) => {
       target: schema.listings.ghRepoId,
       set: {
         ownerUserId: actor.userId,
-        fullName: check.repo.fullName,
+        fullName,
+        isPrivate,
         pitch,
         stuckOn,
         stuckOnUpdatedAt: now,
@@ -365,7 +476,7 @@ apiApp.post('/listings', async (c) => {
     await db.insert(schema.listingTags).values(tags.map((tag) => ({ listingId: created.id, tag })));
   }
 
-  const pinnedNums = (Array.isArray(body.pinnedIssues) ? body.pinnedIssues : []).slice(0, 3);
+  const pinnedNums = isPrivate ? [] : (Array.isArray(body.pinnedIssues) ? body.pinnedIssues : []).slice(0, 3);
   await db.delete(schema.pinnedIssues).where(eq(schema.pinnedIssues.listingId, created.id));
   if (pinnedNums.length > 0) {
     await db.insert(schema.pinnedIssues).values(
@@ -377,44 +488,44 @@ apiApp.post('/listings', async (c) => {
     );
   }
 
-  const openIssuesCount = check.items.filter((i) => i.kind === 'issue').length;
-  const openPrsCount = check.items.filter((i) => i.kind === 'pr').length;
+  const openIssuesCount = items.filter((i) => i.kind === 'issue').length;
+  const openPrsCount = items.filter((i) => i.kind === 'pr').length;
 
   await db
     .insert(schema.repoSnapshots)
     .values({
       listingId: created.id,
-      stars: check.repo.stars,
-      forks: check.repo.forks,
-      language: check.repo.language,
-      licenseName: check.repo.licenseSpdx,
+      stars,
+      forks,
+      language,
+      licenseName: licenseSpdx,
       openIssuesCount,
       openPrsCount,
-      lastCommitAt: new Date(check.repo.pushedAt),
-      archived: check.repo.archived,
-      etag: check.repo.etag,
+      lastCommitAt: new Date(pushedAtIso),
+      archived,
+      etag,
       fetchedAt: now,
     })
     .onConflictDoUpdate({
       target: schema.repoSnapshots.listingId,
       set: {
-        stars: check.repo.stars,
-        forks: check.repo.forks,
-        language: check.repo.language,
-        licenseName: check.repo.licenseSpdx,
+        stars,
+        forks,
+        language,
+        licenseName: licenseSpdx,
         openIssuesCount,
         openPrsCount,
-        lastCommitAt: new Date(check.repo.pushedAt),
-        archived: check.repo.archived,
-        etag: check.repo.etag,
+        lastCommitAt: new Date(pushedAtIso),
+        archived,
+        etag,
         fetchedAt: now,
       },
     });
 
   await db.delete(schema.repoItems).where(eq(schema.repoItems.listingId, created.id));
-  if (check.items.length > 0) {
+  if (items.length > 0) {
     await db.insert(schema.repoItems).values(
-      check.items.map((item) => ({
+      items.map((item) => ({
         listingId: created.id,
         kind: item.kind,
         number: item.number,
@@ -597,7 +708,7 @@ apiApp.patch('/listings/:id', async (c) => {
   const updates: Partial<typeof schema.listings.$inferInsert> = {};
   if (typeof body.pitch === 'string') {
     const trimmed = body.pitch.trim();
-    if (!trimmed || trimmed.length > 100) return c.json({ error: 'Invalid pitch' }, 400);
+    if (!trimmed || trimmed.length > 200) return c.json({ error: 'Invalid description' }, 400);
     updates.pitch = trimmed;
   }
   if (typeof body.stuckOn === 'string') {

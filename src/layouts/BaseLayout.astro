@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import ThemeToggle from '../components/ThemeToggle';
 import AuthSignInButton from '../components/AuthSignInButton';
+import XHandlePrompt from '../components/XHandlePrompt';
 import { isAuthConfigured, type SessionUser } from '../lib/auth';
 import { resolveEnv } from '../lib/env';
 
@@ -10,10 +11,11 @@ interface Props {
   description?: string;
   canonicalPath?: string;
   user?: SessionUser | null;
-  activeNav?: 'board' | 'sponsors' | 'ambassadors' | 'submit' | 'rules' | 'admin';
+  activeNav?: 'home' | 'projects' | 'sponsors' | 'ambassadors' | 'submit' | 'rules' | 'admin';
   searchQuery?: string;
   searchAction?: string;
   jsonLd?: Record<string, unknown>;
+  bleed?: boolean;
 }
 
 const {
@@ -21,15 +23,17 @@ const {
   description = 'Stuck on your side project? Post your GitHub repo, share open PRs & issues, get votes and community help, plus browse active open-source sponsorship & ambassador programs.',
   canonicalPath = '/',
   user = null,
-  activeNav = 'board',
+  activeNav = 'projects',
   searchQuery = '',
-  searchAction = '/',
+  searchAction = '/projects',
   jsonLd,
+  bleed = false,
 } = Astro.props;
 
 const authEnabled = isAuthConfigured(resolveEnv(Astro.locals.runtime?.env));
 
 const themeCookie = Astro.cookies.get('os_theme')?.value;
+// Night is the default look; light applies only when the visitor picks it.
 const initialTheme = themeCookie === 'light' ? 'light' : 'dark';
 const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
 ---
@@ -50,15 +54,13 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <script is:inline>
       (function () {
         var match = document.cookie.match(/(?:^|; )os_theme=([^;]+)/);
         if (match && match[1] === 'light') {
-          document.documentElement.classList.add('light');
-        } else if (!match && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
           document.documentElement.classList.add('light');
         }
       })();
@@ -67,26 +69,27 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
   </head>
   <body class="min-h-screen flex flex-col">
     <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur">
-      <div class="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div class="flex items-center gap-6">
+      <div class="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
           <a href="/" class="flex items-center gap-2 font-semibold tracking-tight text-[var(--text)] no-underline">
-            <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--accent-bg)] border border-[var(--accent-border)] font-mono-code text-xs font-bold text-[var(--accent)]">
-              OS
-            </span>
-            <span class="text-base font-bold">opensourcebuilder</span>
+            <svg class="h-7 w-7 text-[var(--accent)]" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M16 2c1 6 8 8 8 16a8 8 0 1 1-16 0c0-4 2-6 4-8 0 3 1 4 2.500 4C17 11 14 8 16 2Z" fill="currentColor" />
+              <circle cx="16" cy="21" r="3" fill="var(--bg)" />
+            </svg>
+            <span class="font-display text-lg font-bold">opensourcebuilder</span>
             <span class="hidden sm:inline font-mono-code text-xs text-[var(--muted)]">.pages.dev</span>
           </a>
 
           <nav aria-label="Primary navigation" class="flex items-center gap-1 text-sm">
             <a
-              href="/"
+              href="/projects"
               class={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${
-                activeNav === 'board'
+                activeNav === 'projects'
                   ? 'bg-[var(--surface)] text-[var(--text)]'
                   : 'text-[var(--muted)] hover:text-[var(--text)]'
               }`}
             >
-              Board
+              Projects
             </a>
             <a
               href="/sponsors"
@@ -127,9 +130,9 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
 
           <a
             href="/submit"
-            class="inline-flex h-8 items-center rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[#0B0F14] hover:opacity-90 transition-opacity"
+            class="btn-flare inline-flex h-9 items-center px-4 text-[13px]"
           >
-            Add your repo
+            Send a flare
           </a>
 
           {user ? (
@@ -162,24 +165,38 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
       </div>
     </header>
 
-    <main class="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6">
-      <slot />
+    {user && !user.xHandle && <XHandlePrompt client:load />}
+
+    <main class="flex-1">
+      <slot name="hero" />
+      <div class={`mx-auto w-full max-w-[1200px] px-4 ${bleed ? 'py-12' : 'py-8'}`}>
+        <slot />
+      </div>
     </main>
 
     <footer class="border-t border-[var(--border)] bg-[var(--surface)]/40 py-6 text-xs text-[var(--muted)]">
-      <div class="mx-auto flex max-w-[1120px] flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span class="font-mono-code font-semibold text-[var(--text)]">opensourcebuilder.pages.dev</span>
-          <span> — Stuck on your side project? Let the community push it forward.</span>
+          <span>: stuck on your side project? Send up a flare.</span>
         </div>
         <div class="flex flex-wrap items-center gap-4">
           <a href="/sponsors" class="hover:text-[var(--text)]">Sponsors</a>
           <a href="/ambassadors" class="hover:text-[var(--text)]">Ambassadors</a>
-          <a href="/rules" class="hover:text-[var(--text)]">Board Rules</a>
+          <a href="/rules" class="hover:text-[var(--text)]">Project Rules</a>
           <a href="/api/programs.json" class="hover:text-[var(--text)]">Programs JSON</a>
           <a href="/rss.xml" class="hover:text-[var(--text)]">RSS</a>
         </div>
       </div>
     </footer>
+    <script is:inline>
+      document.addEventListener('pointermove', function (e) {
+        var el = e.target.closest && e.target.closest('.spot');
+        if (!el) return;
+        var r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', e.clientX - r.left + 'px');
+        el.style.setProperty('--my', e.clientY - r.top + 'px');
+      }, { passive: true });
+    </script>
   </body>
 </html>

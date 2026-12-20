@@ -8,219 +8,153 @@ interface Props {
   isSignedIn: boolean;
   authEnabled?: boolean;
   isDemoMode: boolean;
+  featured?: boolean;
 }
 
-const { item, isSignedIn, authEnabled = false, isDemoMode } = Astro.props;
+const { item, isSignedIn, authEnabled = false, isDemoMode, featured = false } = Astro.props;
 const [owner, repo] = item.fullName.split('/');
 
-const HELP_LABELS: Record<string, string> = {
-  code: 'Code',
-  design: 'Design',
-  testing: 'Testing',
-  docs: 'Docs',
-  feedback: 'Feedback',
-  'ai-credits': 'AI Credits',
-  infra: 'Infra',
-};
-
 const LANG_COLORS: Record<string, string> = {
-  TypeScript: '#3178c6',
+  TypeScript: '#4b93e0',
   JavaScript: '#f1e05a',
   Rust: '#dea584',
   Go: '#00add8',
-  Python: '#3572a5',
-  Astro: '#ff5d01',
+  Python: '#5a9bd5',
+  Astro: '#ff7a2e',
 };
 
-const topIssues = item.items
-  .filter((i) => i.kind === 'issue')
-  .sort((a, b) => {
-    const aPin = item.pinnedIssueNumbers.includes(a.number) ? 1 : 0;
-    const bPin = item.pinnedIssueNumbers.includes(b.number) ? 1 : 0;
-    if (aPin !== bPin) return bPin - aPin;
-    const aHelp = a.labels.some((l) => /help wanted|good first issue/i.test(l)) ? 1 : 0;
-    const bHelp = b.labels.some((l) => /help wanted|good first issue/i.test(l)) ? 1 : 0;
-    return bHelp - aHelp;
-  })
-  .slice(0, 2);
+const isHelpWanted = (labels: string[]) => labels.some((l) => /help wanted|good first issue/i.test(l));
 
-const topPrs = item.items.filter((i) => i.kind === 'pr').slice(0, 1);
+const openItems = item.isPrivate
+  ? []
+  : [...item.items].sort((a, b) => {
+      const aPin = item.pinnedIssueNumbers.includes(a.number) ? 1 : 0;
+      const bPin = item.pinnedIssueNumbers.includes(b.number) ? 1 : 0;
+      if (aPin !== bPin) return bPin - aPin;
+      const aHelp = isHelpWanted(a.labels) ? 1 : 0;
+      const bHelp = isHelpWanted(b.labels) ? 1 : 0;
+      if (aHelp !== bHelp) return bHelp - aHelp;
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
+
+// The one issue a visitor can pick up straight from the list.
+const grab = openItems.find((entry) => entry.kind === 'issue');
+const rest = openItems.filter((entry) => entry !== grab);
+
+const timestamp = item.lastCommitAt ?? item.stuckOnUpdatedAt;
+const panelId = `repo-open-${item.id}`;
 ---
 
-<article class="card-surface p-4 transition-colors hover:border-[var(--muted)]/50">
-  <div class="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
-    {/* Desktop left vote column */}
-    <div class="hidden md:block shrink-0 pt-0.5">
-      <VoteButton
-        client:load
-        listingId={item.id}
-        initialCount={item.voteCount}
-        initialVoted={item.hasVoted}
-        isSignedIn={isSignedIn}
-        authEnabled={authEnabled}
-        isOwner={item.isOwner}
-        isDemoMode={isDemoMode}
-        layout="column"
-      />
-    </div>
-
-    <div class="min-w-0 flex-1 space-y-2.5">
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <img
-              src={item.ownerAvatarUrl}
-              alt={item.ownerLogin}
-              class="h-5 w-5 rounded-full border border-[var(--border)]"
-              loading="lazy"
-            />
-            <a
-              href={`/r/${owner}/${repo}`}
-              class="font-mono-code text-sm font-semibold text-[var(--text)] hover:text-[var(--accent)] truncate"
-            >
-              {item.fullName}
-            </a>
-            <a
-              href={`https://github.com/${item.fullName}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open ${item.fullName} on GitHub`}
-              class="text-xs text-[var(--muted)] hover:text-[var(--text)]"
-            >
-              GitHub ↗
-            </a>
-            {item.inactiveFlag && (
-              <span class="rounded px-1.5 py-0.5 text-[11px] font-medium bg-[var(--warning-bg)] text-[var(--warning)]">
-                Inactive 60d+
-              </span>
-            )}
-          </div>
-          <p class="mt-1 text-sm text-[var(--text)]/90">{item.pitch}</p>
-        </div>
-
-        {/* Mobile top-right vote button */}
-        <div class="md:hidden shrink-0">
-          <VoteButton
-            client:load
-            listingId={item.id}
-            initialCount={item.voteCount}
-            initialVoted={item.hasVoted}
-            isSignedIn={isSignedIn}
-            authEnabled={authEnabled}
-            isOwner={item.isOwner}
-            isDemoMode={isDemoMode}
-            layout="row"
-          />
-        </div>
-      </div>
-
-      {/* Stuck-on box */}
-      <div class="stuck-box px-3 py-2">
-        <div class="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--accent)]">
-          <span>Stuck on</span>
-          <span class="font-normal normal-case text-[var(--muted)]">
-            updated {formatRelativeTime(item.stuckOnUpdatedAt)}
+<article class={`card-surface spot flex min-w-0 flex-col gap-5 p-5 sm:p-6 ${featured ? 'md:p-9' : ''}`}>
+  <div class="flex items-center gap-3">
+    <img src={item.ownerAvatarUrl} alt="" width="40" height="40" loading="lazy" class="h-10 w-10 shrink-0 rounded-full border border-[var(--border)]" />
+    <div class="min-w-0 flex-1">
+      <a href={`/r/${owner}/${repo}`} class="block truncate font-mono-code text-sm font-semibold text-[var(--text)] hover:text-[var(--accent)]">
+        {item.fullName}
+      </a>
+      <div class="flex flex-wrap items-center gap-x-3 text-xs text-[var(--muted)]">
+        {item.language && (
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2 w-2 rounded-full" style={`background-color: ${LANG_COLORS[item.language] ?? '#9aa0b4'}`} />
+            {item.language}
           </span>
-        </div>
-        <p class="mt-1 line-clamp-2 text-[13px] text-[var(--text)]/90">{item.stuckOn}</p>
-        <a
-          href={`/r/${owner}/${repo}`}
-          class="mt-1 inline-block text-xs font-medium text-[var(--accent)] hover:underline"
-        >
-          View open issues &amp; PRs →
-        </a>
-      </div>
-
-      {/* Quick preview of open issues & PRs */}
-      {(topIssues.length > 0 || topPrs.length > 0) && (
-        <div class="space-y-1 text-xs">
-          {topIssues.map((iss) => (
-            <div class="flex items-center justify-between gap-2 rounded border border-[var(--border)]/70 bg-[var(--bg)]/60 px-2.5 py-1">
-              <div class="flex min-w-0 items-center gap-2">
-                <span class="font-mono-code text-[11px] text-[var(--accent)]">#{iss.number}</span>
-                <a
-                  href={iss.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="truncate text-[var(--text)] hover:text-[var(--accent)]"
-                >
-                  {iss.title}
-                </a>
-              </div>
-              <div class="flex shrink-0 items-center gap-1">
-                {iss.labels.slice(0, 2).map((label) => (
-                  <span class="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--muted)] border border-[var(--border)]">
-                    {label}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-          {topPrs.map((pr) => (
-            <div class="flex items-center justify-between gap-2 rounded border border-[var(--border)]/70 bg-[var(--bg)]/60 px-2.5 py-1">
-              <div class="flex min-w-0 items-center gap-2">
-                <span class="font-mono-code text-[11px] text-[var(--warning)]">PR #{pr.number}</span>
-                <a
-                  href={pr.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="truncate text-[var(--text)] hover:text-[var(--accent)]"
-                >
-                  {pr.title}
-                </a>
-              </div>
-              {pr.needsReview && (
-                <span class="shrink-0 rounded bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warning)]">
-                  Needs review
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Help chips + meta */}
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <div class="flex flex-wrap items-center gap-1.5">
-          {item.helpTypes.map((ht) => (
-            <a
-              href={`/?help=${ht}`}
-              class={`rounded-md px-2 py-0.5 text-[11px] font-medium border ${
-                ht === 'ai-credits'
-                  ? 'border-[var(--warning)]/40 bg-[var(--warning-bg)] text-[var(--warning)]'
-                  : 'border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent)]'
-              }`}
-            >
-              {HELP_LABELS[ht] ?? ht}
-            </a>
-          ))}
-          {item.tags.slice(0, 3).map((tag) => (
-            <span class="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono-code text-[11px] text-[var(--muted)]">
-              #{tag}
-            </span>
-          ))}
-        </div>
-
-        <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--muted)]">
-          {item.language && (
-            <span class="inline-flex items-center gap-1.5">
-              <span
-                class="h-2.5 w-2.5 rounded-full"
-                style={`background-color: ${LANG_COLORS[item.language] ?? '#8b97a6'}`}
-              />
-              <span>{item.language}</span>
-            </span>
-          )}
-          <span>★ {item.stars}</span>
-          <a href={`/r/${owner}/${repo}?tab=issues`} class="hover:text-[var(--text)]">
-            {item.openIssuesCount} issues
-          </a>
-          <a href={`/r/${owner}/${repo}?tab=prs`} class="hover:text-[var(--text)]">
-            {item.openPrsCount} PRs
-          </a>
-          <span>commit {formatRelativeTime(item.lastCommitAt)}</span>
-        </div>
+        )}
+        {!item.isPrivate && <span class="tabular-nums">★ {item.stars}</span>}
+        <span>{formatRelativeTime(timestamp)}</span>
+        {item.isPrivate && <span>Private</span>}
+        {item.inactiveFlag && <span>Inactive</span>}
       </div>
     </div>
+    <VoteButton
+      client:load
+      listingId={item.id}
+      initialCount={item.voteCount}
+      initialVoted={item.hasVoted}
+      isSignedIn={isSignedIn}
+      authEnabled={authEnabled}
+      isOwner={item.isOwner}
+      isDemoMode={isDemoMode}
+      layout="column"
+    />
+  </div>
+
+  <a href={`/r/${owner}/${repo}`} class="group block">
+    <p class={`font-display font-bold text-[var(--text)] group-hover:text-[var(--accent-soft)] ${featured ? 'text-2xl leading-tight sm:text-4xl line-clamp-4' : 'text-xl leading-snug line-clamp-3'}`}>
+      {item.stuckOn}
+    </p>
+  </a>
+
+  <div class="mt-auto space-y-3">
+    {item.helpTypes.length > 0 && (
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs text-[var(--muted)]">Needs</span>
+        {item.helpTypes.map((type) => (
+          <span class="rounded-full border border-[var(--accent-border)] px-3 py-0.5 text-xs font-medium text-[var(--accent-soft)]">
+            {type}
+          </span>
+        ))}
+      </div>
+    )}
+
+    {grab && (
+      <a href={grab.url} target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm hover:border-[var(--accent)]">
+        <span class="font-mono-code text-xs text-[var(--muted)]">#{grab.number}</span>
+        <span class="min-w-0 flex-1 truncate">{grab.title}</span>
+        <span class="shrink-0 font-bold text-[var(--accent)]">Grab it ↗</span>
+      </a>
+    )}
+
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+      {item.ownerXHandle ? (
+        <a href={`https://x.com/${item.ownerXHandle}`} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)]">
+          Message @{item.ownerXHandle} on X ↗
+        </a>
+      ) : item.isOwner ? (
+        <a href="/me" class="underline underline-offset-4 hover:text-[var(--text)]">Add X handle</a>
+      ) : (
+        <span />
+      )}
+      {rest.length > 0 && (
+        <button type="button" data-disclosure-toggle={panelId} aria-expanded="false" aria-controls={panelId} class="inline-flex cursor-pointer items-center gap-1 py-2 font-medium hover:text-[var(--text)]">
+          <span class="tabular-nums">{rest.length} more open</span>
+          <span class="disclosure-chevron" aria-hidden="true">▾</span>
+        </button>
+      )}
+    </div>
+
+    {rest.length > 0 && (
+      <div id={panelId} class="disclosure-panel" data-open="false" inert>
+        <div class="disclosure-inner">
+          <ul class="divide-y divide-[var(--border)] border-t border-[var(--border)] text-[13px]">
+            {rest.map((entry) => (
+              <li class="flex items-center gap-3 py-2.5">
+                <span class="font-mono-code text-xs text-[var(--muted)]">#{entry.number}</span>
+                <a href={entry.url} target="_blank" rel="noopener noreferrer" class="min-w-0 flex-1 truncate hover:text-[var(--accent)]">
+                  {entry.title}
+                </a>
+                <span class="shrink-0 text-[11px] text-[var(--muted)]">
+                  {entry.kind === 'pr' ? (entry.needsReview ? 'Needs review' : 'PR') : (entry.labels[0] ?? 'Issue')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    )}
   </div>
 </article>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-disclosure-toggle]').forEach((btn) => {
+    if (btn.dataset.bound === 'true') return;
+    btn.dataset.bound = 'true';
+    btn.addEventListener('click', () => {
+      const panel = document.getElementById(btn.getAttribute('data-disclosure-toggle') ?? '');
+      if (!panel) return;
+      const next = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(next));
+      panel.setAttribute('data-open', String(next));
+      panel.toggleAttribute('inert', !next);
+    });
+  });
+</script>

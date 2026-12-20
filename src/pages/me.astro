@@ -32,6 +32,11 @@ const listings = user ? await getUserSettingsListings(env, user.id) : [];
       </div>
     </div>
   ) : (
-    <SettingsManager client:load initialListings={listings} login={user.githubLogin ?? user.name} />
+    <SettingsManager
+      client:load
+      initialListings={listings}
+      login={user.githubLogin ?? user.name}
+      initialXHandle={user.xHandle}
+    />
   )}
 </BaseLayout>

@@ -10,6 +10,7 @@ export interface SessionUser {
   email: string;
   githubId: number | null;
   githubLogin: string | null;
+  xHandle: string | null;
   avatarUrl: string | null;
   trusted: boolean;
   role: 'user' | 'admin';
@@ -61,6 +62,7 @@ export function createAuth(env: Env, originUrl?: string) {
       additionalFields: {
         githubId: { type: 'number', required: false, fieldName: 'github_id' },
         githubLogin: { type: 'string', required: false, fieldName: 'github_login' },
+        xHandle: { type: 'string', required: false, fieldName: 'x_handle' },
         avatarUrl: { type: 'string', required: false, fieldName: 'avatar_url' },
         ghCreatedAt: { type: 'date', required: false, fieldName: 'gh_created_at' },
         publicRepos: { type: 'number', required: false, defaultValue: 0, fieldName: 'public_repos' },
@@ -137,12 +139,14 @@ export function readCookieValue(request: Request, name: string): string | null {
 export async function ensureGuestUser(
   env: Env,
   guestId: string,
-  githubHandle?: string | null
+  githubHandle?: string | null,
+  xHandle?: string | null
 ): Promise<string> {
   if (!env.DATABASE_URL) return guestId;
   const db = getDb(env.DATABASE_URL);
   const cleanHandle = githubHandle?.trim().replace(/^@/, '') || null;
   const login = cleanHandle || 'community-builder';
+  const normalizedX = xHandle?.trim().replace(/^@/, '') || null;
 
   await db
     .insert(schema.user)
@@ -152,6 +156,7 @@ export async function ensureGuestUser(
       email: `${guestId}@guest.opensourcebuilder.pages.dev`,
       emailVerified: false,
       githubLogin: login,
+      xHandle: normalizedX,
       avatarUrl: cleanHandle
         ? `https://github.com/${cleanHandle}.png`
         : 'https://avatars.githubusercontent.com/u/9919?v=4',

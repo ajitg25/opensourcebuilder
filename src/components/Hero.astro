@@ -1,0 +1,158 @@
+---
+import type { RepoCardItem } from '../lib/data';
+
+interface Props {
+  featured: RepoCardItem[];
+}
+
+const { featured } = Astro.props;
+
+const HELP = [
+  { value: 'code', label: 'Code' },
+  { value: 'testing', label: 'Testing' },
+  { value: 'design', label: 'Design' },
+  { value: 'docs', label: 'Docs' },
+  { value: 'feedback', label: 'Feedback' },
+  { value: 'infra', label: 'Infra' },
+];
+---
+
+<section class="night relative overflow-hidden bg-[var(--bg)] text-[var(--text)]">
+  <canvas id="embers" class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true"></canvas>
+
+  <div class="relative mx-auto grid max-w-[1200px] items-center gap-4 px-4 py-6 lg:grid-cols-[1.1fr_0.9fr] lg:py-20">
+    <div class="relative z-10 min-w-0">
+      <h1 class="text-[clamp(3.25rem,9vw,7.25rem)] font-extrabold leading-[0.9]">
+        Stuck?<br />
+        Send up a <span class="text-[var(--accent)]">flare.</span>
+      </h1>
+      <p class="mt-6 max-w-[46ch] text-lg text-[var(--muted)]">
+        Post your repo and the one thing blocking you. Builders who can unblock it will see it.
+      </p>
+
+      <div class="mt-8 inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] p-1" role="group" aria-label="What brings you here">
+        <button type="button" data-mode="stuck" aria-pressed="true" class="mode rounded-full px-5 py-2 text-sm font-bold">I'm stuck</button>
+        <button type="button" data-mode="help" aria-pressed="false" class="mode rounded-full px-5 py-2 text-sm font-bold">I can help</button>
+      </div>
+
+      <div data-panel="stuck" class="mt-4 min-h-[76px]">
+        <form action="/submit" method="get" class="flex max-w-[580px] flex-col gap-2 rounded-[28px] border border-[var(--border)] bg-[var(--surface)]/80 p-2 backdrop-blur sm:flex-row sm:rounded-full">
+          <input
+            name="repo"
+            required
+            aria-label="Your GitHub repository"
+            placeholder="github.com/you/your-repo"
+            class="h-12 min-w-0 flex-1 rounded-full bg-transparent px-5 font-mono-code text-sm text-[var(--text)] placeholder:text-[var(--muted)]"
+          />
+          <button type="submit" class="btn-flare h-12 cursor-pointer px-7">Send flare →</button>
+        </form>
+      </div>
+
+      <div data-panel="help" class="mt-4 min-h-[76px]" hidden>
+        <p class="mb-3 text-sm text-[var(--muted)]">What are you good at? See who needs exactly that.</p>
+        <div class="flex max-w-[580px] flex-wrap gap-2">
+          {HELP.map((h) => (
+            <a href={`/projects?help=${h.value}`} class="rounded-full border border-[var(--border)] bg-[var(--surface)]/80 px-5 py-2.5 text-sm font-bold hover:border-[var(--accent)] hover:text-[var(--accent)]">
+              {h.label}
+            </a>
+          ))}
+        </div>
+      </div>
+
+      {featured.length > 0 && (
+        <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--muted)]">
+          <span>Flares up now</span>
+          {featured.map((item) => (
+            <a href={`/r/${item.fullName}`} class="inline-flex items-center gap-2 text-[var(--text)] hover:text-[var(--accent)]">
+              <img src={item.ownerAvatarUrl} alt="" width="24" height="24" class="h-6 w-6 rounded-full" />
+              {item.fullName.split('/')[1]}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+
+    <div class="pointer-events-none relative mx-auto w-full max-w-[560px] max-lg:-order-1 max-lg:max-w-[190px]">
+      <img id="flare-art" src="/flare.svg" alt="" width="1024" height="1024" fetchpriority="high" class="hero-art h-auto w-full transition-transform duration-200 ease-out" />
+    </div>
+  </div>
+</section>
+
+<style>
+  .mode[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .mode {
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  const modes = document.querySelectorAll<HTMLButtonElement>('[data-mode]');
+  modes.forEach((btn) =>
+    btn.addEventListener('click', () => {
+      modes.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      document.querySelectorAll<HTMLElement>('[data-panel]').forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== btn.dataset.mode;
+      });
+    })
+  );
+
+  const canvas = document.getElementById('embers') as HTMLCanvasElement | null;
+  const art = document.getElementById('flare-art');
+  const ctx = canvas?.getContext('2d');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (canvas && ctx && !still) {
+    let width = 0;
+    let height = 0;
+    let frame = 0;
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      canvas.width = width * ratio;
+      canvas.height = height * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    };
+    const spawn = (anywhere: boolean) => ({
+      x: width * (0.35 + Math.random() * 0.65),
+      y: anywhere ? Math.random() * height : height + 8,
+      r: 0.6 + Math.random() * 1.8,
+      vy: 0.25 + Math.random() * 0.9,
+      phase: Math.random() * Math.PI * 2,
+    });
+    resize();
+    let embers = Array.from({ length: 70 }, () => spawn(true));
+
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+      embers = embers.map((e) => {
+        const y = e.y - e.vy;
+        const x = e.x + Math.sin(y / 40 + e.phase) * 0.4;
+        ctx.globalAlpha = Math.max(0, Math.min(1, y / height)) * 0.8;
+        ctx.fillStyle = '#ff7a45';
+        ctx.beginPath();
+        ctx.arc(x, y, e.r, 0, Math.PI * 2);
+        ctx.fill();
+        return y < -8 ? spawn(false) : { ...e, x, y };
+      });
+      frame = requestAnimationFrame(draw);
+    };
+
+    // Stop drawing while the hero is off screen.
+    new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(frame);
+      if (entry.isIntersecting) draw();
+    }).observe(canvas);
+    window.addEventListener('resize', resize);
+
+    window.addEventListener('pointermove', (ev) => {
+      if (!art) return;
+      const dx = ev.clientX / window.innerWidth - 0.5;
+      const dy = ev.clientY / window.innerHeight - 0.5;
+      art.style.transform = `translate(${dx * -22}px, ${dy * -16}px) rotate(${dx * 4}deg)`;
+    }, { passive: true });
+  }
+</script>

@@ -1,0 +1,161 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import RepoCard from '../components/RepoCard.astro';
+import { getSessionUser, isAuthConfigured, readCookieValue } from '../lib/auth';
+import { getBoardListings, type BoardTab } from '../lib/data';
+import { resolveEnv } from '../lib/env';
+
+const env = resolveEnv(Astro.locals.runtime?.env);
+const user = await getSessionUser(Astro.request, env);
+const authEnabled = isAuthConfigured(env);
+const guestId = !user && !authEnabled ? readCookieValue(Astro.request, 'os_voter_id') : null;
+
+const url = Astro.url;
+const tabParam = url.searchParams.get('tab') as BoardTab | null;
+const tab: BoardTab =
+  tabParam && ['trending', 'new', 'top', 'needs-help'].includes(tabParam) ? tabParam : 'trending';
+const language = url.searchParams.get('lang') ?? '';
+const helpType = url.searchParams.get('help') ?? '';
+const q = url.searchParams.get('q') ?? '';
+
+const { listings, languages, isDemoMode } = await getBoardListings(env, {
+  tab,
+  language,
+  helpType,
+  q,
+  viewerUserId: user?.id ?? guestId ?? null,
+  viewerLogin: user?.githubLogin ?? null,
+});
+
+function buildUrl(overrides: Record<string, string>) {
+  const params = new URLSearchParams(url.searchParams);
+  for (const [k, v] of Object.entries(overrides)) {
+    if (!v) params.delete(k);
+    else params.set(k, v);
+  }
+  const qs = params.toString();
+  return qs ? `/projects?${qs}` : '/projects';
+}
+
+const HELP_OPTIONS = [
+  { value: '', label: 'All help types' },
+  { value: 'code', label: 'Code' },
+  { value: 'ai-credits', label: 'AI Credits' },
+  { value: 'design', label: 'Design' },
+  { value: 'testing', label: 'Testing' },
+  { value: 'docs', label: 'Docs' },
+  { value: 'feedback', label: 'Feedback' },
+  { value: 'infra', label: 'Infra' },
+];
+---
+
+<BaseLayout
+  title="Projects — opensourcebuilder.pages.dev"
+  description="Open-source builders and what they are stuck on. Vote, grab an issue, or message the builder."
+  canonicalPath="/projects"
+  user={user}
+  activeNav="projects"
+  searchQuery={q}
+  searchAction="/projects"
+>
+  <section>
+    <h1 class="text-4xl font-extrabold sm:text-6xl">Flares in the sky</h1>
+    <p class="mt-2 text-[var(--muted)]">Real blockers from builders. Grab an issue, or add your flame to push one higher.</p>
+
+    <div class="my-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <nav aria-label="Sort repositories" class="flex flex-wrap gap-2 text-sm">
+        {[
+          { id: 'trending', label: 'Trending' },
+          { id: 'new', label: 'New' },
+          { id: 'top', label: 'Top this month' },
+          { id: 'needs-help', label: 'Needs help' },
+        ].map((t) => (
+          <a
+            href={`${buildUrl({ tab: t.id === 'trending' ? '' : t.id })}`}
+            aria-current={tab === t.id ? 'page' : undefined}
+            class={`rounded-full border px-4 py-2 font-medium ${
+              tab === t.id
+                ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
+                : 'border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]'
+            }`}
+          >
+            {t.label}
+          </a>
+        ))}
+      </nav>
+
+      <form method="get" action="/projects" class="flex items-center gap-2 text-sm">
+        {tab !== 'trending' && <input type="hidden" name="tab" value={tab} />}
+        {q && <input type="hidden" name="q" value={q} />}
+        <div class="relative">
+          <select
+            name="lang"
+            aria-label="Filter by language"
+            onchange="this.form.submit()"
+            class="h-10 cursor-pointer appearance-none rounded-full border border-[var(--border)] bg-[var(--surface)] pl-4 pr-9 text-[var(--text)] transition-colors hover:border-[var(--accent-border)] focus:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25"
+          >
+            <option value="">All languages</option>
+            {languages.map((lang) => (
+              <option value={lang} selected={language.toLowerCase() === lang.toLowerCase()}>{lang}</option>
+            ))}
+          </select>
+          <svg
+            class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m6 8 4 4 4-4" />
+          </svg>
+        </div>
+        <div class="relative">
+          <select
+            name="help"
+            aria-label="Filter by help type"
+            onchange="this.form.submit()"
+            class="h-10 cursor-pointer appearance-none rounded-full border border-[var(--border)] bg-[var(--surface)] pl-4 pr-9 text-[var(--text)] transition-colors hover:border-[var(--accent-border)] focus:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25"
+          >
+            {HELP_OPTIONS.map((opt) => (
+              <option value={opt.value} selected={helpType === opt.value}>{opt.label}</option>
+            ))}
+          </select>
+          <svg
+            class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m6 8 4 4 4-4" />
+          </svg>
+        </div>
+      </form>
+    </div>
+
+    {listings.length === 0 ? (
+      <div class="card-surface p-12 text-center">
+        <p class="font-display text-2xl font-bold">No flares match these filters.</p>
+        <a href="/projects" class="btn-flare mt-5 inline-block px-5 py-2.5 text-sm">Show all flares</a>
+      </div>
+    ) : (
+      <div class="flex flex-col gap-4">
+        {listings.map((item) => (
+          <RepoCard item={item} featured isSignedIn={Boolean(user)} authEnabled={authEnabled} isDemoMode={isDemoMode} />
+        ))}
+      </div>
+    )}
+
+    {isDemoMode && (
+      <p class="mt-6 text-xs text-[var(--muted)]">
+        Preview mode: these are sample repos. Add <code class="font-mono-code">DATABASE_URL</code> in <code class="font-mono-code">.dev.vars</code> for live data.
+      </p>
+    )}
+  </section>
+</BaseLayout>

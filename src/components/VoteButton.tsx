@@ -1,4 +1,4 @@
-import { ChevronUp, MessageSquarePlus } from 'lucide-react';
+import { Flame, MessageSquarePlus } from 'lucide-react';
 import { useState } from 'react';
 
 interface VoteButtonProps {
@@ -30,12 +30,15 @@ export default function VoteButton({
   const [hint, setHint] = useState<string | null>(null);
   const [showCommentBox, setShowCommentBox] = useState(false);
   const [comment, setComment] = useState('');
+  const [burst, setBurst] = useState(0);
 
   async function submitVote(optionalComment?: string) {
     if (isOwner) {
       setHint('Own repo');
       return;
     }
+    // Sparks only when a vote is actually being added.
+    if (!voted && (isDemoMode || isSignedIn || !authEnabled)) setBurst((b) => b + 1);
 
     if (isDemoMode) {
       setVoted((prev) => {
@@ -111,8 +114,8 @@ export default function VoteButton({
   }
 
   const baseClass = voted
-    ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent)]'
-    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--accent-border)]';
+    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
+    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)]';
 
   return (
     <div className="flex flex-col items-center gap-1">
@@ -129,15 +132,19 @@ export default function VoteButton({
               : `Upvote repository (${count} votes)`
         }
         title={isOwner ? 'You cannot vote for your own repo' : voted ? 'Voted (click to remove)' : 'Upvote'}
-        className={`flex items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${baseClass} ${
-          layout === 'column' ? 'min-w-[54px] flex-col px-2.5 py-2' : 'flex-row gap-2 px-3.5 py-2'
+        className={`relative flex items-center justify-center rounded-2xl border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${baseClass} ${
+          layout === 'column' ? 'min-w-[56px] flex-col gap-1 px-2 py-3' : 'flex-row gap-1.5 px-3 py-2'
         }`}
       >
-        <ChevronUp className={`h-4 w-4 ${voted ? 'stroke-[2.5]' : ''}`} />
-        <span className="font-mono-code text-sm font-semibold leading-none">{count}</span>
-        <span className="text-[10px] font-medium leading-none opacity-85">
-          {isOwner ? 'Owner' : voted ? 'Voted' : 'Vote'}
-        </span>
+        <Flame className={`h-5 w-5 ${voted ? 'fill-current' : ''}`} />
+        <span className="font-mono-code text-sm font-bold leading-none tabular-nums">{count}</span>
+        {burst > 0 && voted && (
+          <span key={burst} aria-hidden="true">
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+              <span key={angle} className="spark" style={{ '--a': `${angle}deg` } as React.CSSProperties} />
+            ))}
+          </span>
+        )}
       </button>
 
       {allowComment && !isOwner && (
@@ -173,7 +180,7 @@ export default function VoteButton({
               type="button"
               disabled={busy || !comment.trim()}
               onClick={() => submitVote(comment.trim())}
-              className="rounded bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-[#0B0F14] cursor-pointer disabled:opacity-50"
+              className="rounded bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--on-accent)] cursor-pointer disabled:opacity-50"
             >
               Upvote &amp; post
             </button>

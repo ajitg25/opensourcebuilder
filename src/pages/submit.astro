@@ -8,6 +8,8 @@ import { resolveEnv } from '../lib/env';
 const env = resolveEnv(Astro.locals.runtime?.env);
 const user = await getSessionUser(Astro.request, env);
 const authEnabled = isAuthConfigured(env);
+const initialRepo = (Astro.url.searchParams.get('repo') ?? '').trim().slice(0, 200);
+const returnTo = initialRepo ? `/submit?repo=${encodeURIComponent(initialRepo)}` : '/submit';
 ---
 
 <BaseLayout
@@ -18,7 +20,7 @@ const authEnabled = isAuthConfigured(env);
   activeNav="submit"
 >
   <div class="mb-6 border-b border-[var(--border)] pb-4">
-    <h1 class="text-xl sm:text-2xl font-bold text-[var(--text)]">Add your repository</h1>
+    <h1 class="text-3xl sm:text-5xl font-extrabold text-[var(--text)]">Send up your flare</h1>
     <p class="mt-1 text-sm text-[var(--muted)]">
       List an active public GitHub repo, tell builders what you’re stuck on, and let the community help.
     </p>
@@ -31,14 +33,16 @@ const authEnabled = isAuthConfigured(env);
         We only ask for <code class="font-mono-code">read:user</code> and <code class="font-mono-code">user:email</code> to verify your public repo ownership and prevent spam.
       </p>
       <div class="flex justify-center">
-        <AuthSignInButton client:load callbackURL="/submit" />
+        <AuthSignInButton client:load callbackURL={returnTo} />
       </div>
     </div>
   ) : (
     <SubmitForm
       client:load
       userLogin={user ? (user.githubLogin ?? user.name) : null}
+      initialXHandle={user?.xHandle ?? null}
       authEnabled={authEnabled}
+      initialRepo={initialRepo}
     />
   )}
 </BaseLayout>

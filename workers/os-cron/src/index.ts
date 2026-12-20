@@ -24,6 +24,7 @@ async function runHalfHourlyRefresh(env: CronEnv) {
     .where(
       and(
         eq(schema.listings.status, 'live'),
+        eq(schema.listings.isPrivate, false),
         sql`(${schema.repoSnapshots.fetchedAt} is null or ${schema.repoSnapshots.fetchedAt} < ${thirtyMinsAgo})`
       )
     )

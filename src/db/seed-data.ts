@@ -515,7 +515,9 @@ export const SEED_PROGRAMS: SeedProgram[] = [
 export interface DemoListing {
   id: number;
   fullName: string;
+  isPrivate?: boolean;
   ownerLogin: string;
+  ownerXHandle?: string | null;
   ownerAvatarUrl: string;
   pitch: string;
   stuckOn: string;

@@ -101,3 +101,23 @@ export function formatRelativeTime(dateInput: Date | string | null | undefined):
   if (diffMonths < 12) return `${diffMonths}mo ago`;
   return `${Math.floor(diffMonths / 12)}y ago`;
 }
+
+export function formatShortDate(dateInput: string | null | undefined): string {
+  if (!dateInput) return 'Rolling';
+  const d = new Date(dateInput.length === 10 ? `${dateInput}T00:00:00Z` : dateInput);
+  if (Number.isNaN(d.getTime())) return dateInput;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+export function normalizeXHandle(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let cleaned = raw.trim();
+  if (!cleaned) return null;
+  cleaned = cleaned
+    .replace(/^https?:\/\/(www\.)?(twitter|x)\.com\//i, '')
+    .replace(/^@+/, '')
+    .split(/[/?#]/)[0]
+    .trim();
+  if (!/^[A-Za-z0-9_]{1,15}$/.test(cleaned)) return null;
+  return cleaned;
+}
