@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* One type and corner scale for the whole site. */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.55;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
+  --radius-md: 0.75rem;
+  --radius-lg: 0.75rem;
+}
+
 :root,
 .night {
   --bg: #07080d;
@@ -45,7 +57,7 @@ body {
   background-color: var(--bg);
   color: var(--text);
   font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
 }
 
@@ -171,4 +183,16 @@ button[aria-expanded="true"] .disclosure-chevron {
     transition: none !important;
   }
   .spot:hover, .btn-flare:hover { transform: none; }
+}
+
+.page-title {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+/* Every button-like control is a pill. */
+:is(a, button):is(.rounded, .rounded-md, .rounded-lg) {
+  border-radius: 999px;
 }

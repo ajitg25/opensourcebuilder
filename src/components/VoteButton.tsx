@@ -132,7 +132,7 @@ export default function VoteButton({
               : `Upvote repository (${count} votes)`
         }
         title={isOwner ? 'You cannot vote for your own repo' : voted ? 'Voted (click to remove)' : 'Upvote'}
-        className={`relative flex items-center justify-center rounded-2xl border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${baseClass} ${
+        className={`relative flex items-center justify-center rounded-2xl border transition-colors cursor-pointer disabled:cursor-not-allowed ${isOwner ? '' : 'disabled:opacity-50'} ${baseClass} ${
           layout === 'column' ? 'min-w-[56px] flex-col gap-1 px-2 py-3' : 'flex-row gap-1.5 px-3 py-2'
         }`}
       >
@@ -151,7 +151,7 @@ export default function VoteButton({
         <button
           type="button"
           onClick={() => setShowCommentBox((v) => !v)}
-          className="inline-flex items-center gap-1 text-[10px] text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer"
+          className="inline-flex items-center gap-1 text-xs text-[var(--muted)] hover:text-[var(--accent)] cursor-pointer"
         >
           <MessageSquarePlus className="h-3 w-3" />
           <span>{voted ? 'Add/edit note' : '+ Note'}</span>
@@ -172,7 +172,7 @@ export default function VoteButton({
             <button
               type="button"
               onClick={() => setShowCommentBox(false)}
-              className="text-[11px] text-[var(--muted)] cursor-pointer"
+              className="text-xs text-[var(--muted)] cursor-pointer"
             >
               Cancel
             </button>
@@ -180,7 +180,7 @@ export default function VoteButton({
               type="button"
               disabled={busy || !comment.trim()}
               onClick={() => submitVote(comment.trim())}
-              className="rounded bg-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--on-accent)] cursor-pointer disabled:opacity-50"
+              className="rounded bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--on-accent)] cursor-pointer disabled:opacity-50"
             >
               Upvote &amp; post
             </button>
@@ -188,7 +188,7 @@ export default function VoteButton({
         </div>
       )}
 
-      {hint && <span className="text-[10px] text-[var(--warning)]">{hint}</span>}
+      {hint && <span className="text-xs text-[var(--warning)]">{hint}</span>}
     </div>
   );
 }

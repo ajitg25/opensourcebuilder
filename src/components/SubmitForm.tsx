@@ -652,7 +652,7 @@ export default function SubmitForm({
               {checkResult?.repo?.fullName || repoInput || 'owner/repo'}
             </span>
             {visibility === 'private' && (
-              <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted)] leading-none">
+              <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-xs font-medium text-[var(--muted)] leading-none">
                 Private
               </span>
             )}
@@ -670,13 +670,13 @@ export default function SubmitForm({
               <span>{checkResult?.repo?.language || languageInput.trim()}</span>
             )}
             {tagsPreview.slice(0, 3).map((t) => (
-              <span key={t} className="font-mono-code text-[11px]">
+              <span key={t} className="font-mono-code text-xs">
                 {t}
               </span>
             ))}
           </div>
         </div>
-        <p className="text-[11px] text-[var(--muted)]">
+        <p className="text-xs text-[var(--muted)]">
           Full repo description is shown on the repo’s detail page.
         </p>
       </aside>

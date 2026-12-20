@@ -2,6 +2,7 @@
 import type { RepoCardItem } from '../lib/data';
 import { formatRelativeTime } from '../lib/ranking';
 import VoteButton from './VoteButton';
+import EditListing from './EditListing';
 
 interface Props {
   item: RepoCardItem;
@@ -37,20 +38,25 @@ const openItems = item.isPrivate
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
 
-// The one issue a visitor can pick up straight from the list.
-const grab = openItems.find((entry) => entry.kind === 'issue');
-const rest = openItems.filter((entry) => entry !== grab);
+// Show a few ways in right on the card; the rest live on the repo page.
+const preview = openItems.slice(0, 3);
+const prCount = openItems.filter((entry) => entry.kind === 'pr').length;
+const issueCount = openItems.length - prCount;
+const summary = [
+  issueCount > 0 && `${issueCount} ${issueCount === 1 ? 'issue' : 'issues'}`,
+  prCount > 0 && `${prCount} ${prCount === 1 ? 'PR' : 'PRs'}`,
+].filter(Boolean).join(' and ');
 
 const timestamp = item.lastCommitAt ?? item.stuckOnUpdatedAt;
-const panelId = `repo-open-${item.id}`;
+const repoUrl = `/r/${owner}/${repo}`;
 ---
 
-<article class={`card-surface spot flex min-w-0 flex-col gap-5 p-5 sm:p-6 ${featured ? 'md:p-9' : ''}`}>
-  <div class="flex items-center gap-3">
-    <img src={item.ownerAvatarUrl} alt="" width="40" height="40" loading="lazy" class="h-10 w-10 shrink-0 rounded-full border border-[var(--border)]" />
+<article class={`card-surface spot flex min-w-0 flex-col overflow-hidden ${featured ? 'md:col-span-2' : ''}`}>
+  <header class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[var(--border)] px-5 py-4 sm:px-7">
+    <img src={item.ownerAvatarUrl} alt="" width="48" height="48" loading="lazy" class="h-12 w-12 shrink-0 rounded-full border-2 border-[var(--accent-border)]" />
     <div class="min-w-0 flex-1">
-      <a href={`/r/${owner}/${repo}`} class="block truncate font-mono-code text-sm font-semibold text-[var(--text)] hover:text-[var(--accent)]">
-        {item.fullName}
+      <a href={repoUrl} class="block truncate font-mono-code text-base font-semibold text-[var(--text)] hover:text-[var(--accent)]">
+        <span class="text-[var(--muted)]">{owner}/</span>{repo}
       </a>
       <div class="flex flex-wrap items-center gap-x-3 text-xs text-[var(--muted)]">
         {item.language && (
@@ -60,101 +66,96 @@ const panelId = `repo-open-${item.id}`;
           </span>
         )}
         {!item.isPrivate && <span class="tabular-nums">★ {item.stars}</span>}
-        <span>{formatRelativeTime(timestamp)}</span>
+        <span>Updated {formatRelativeTime(timestamp)}</span>
         {item.isPrivate && <span>Private</span>}
         {item.inactiveFlag && <span>Inactive</span>}
       </div>
     </div>
-    <VoteButton
-      client:load
-      listingId={item.id}
-      initialCount={item.voteCount}
-      initialVoted={item.hasVoted}
-      isSignedIn={isSignedIn}
-      authEnabled={authEnabled}
-      isOwner={item.isOwner}
-      isDemoMode={isDemoMode}
-      layout="column"
-    />
-  </div>
-
-  <a href={`/r/${owner}/${repo}`} class="group block">
-    <p class={`font-display font-bold text-[var(--text)] group-hover:text-[var(--accent-soft)] ${featured ? 'text-2xl leading-tight sm:text-4xl line-clamp-4' : 'text-xl leading-snug line-clamp-3'}`}>
-      {item.stuckOn}
-    </p>
-  </a>
-
-  <div class="mt-auto space-y-3">
-    {item.helpTypes.length > 0 && (
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs text-[var(--muted)]">Needs</span>
-        {item.helpTypes.map((type) => (
-          <span class="rounded-full border border-[var(--accent-border)] px-3 py-0.5 text-xs font-medium text-[var(--accent-soft)]">
-            {type}
-          </span>
-        ))}
-      </div>
-    )}
-
-    {grab && (
-      <a href={grab.url} target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm hover:border-[var(--accent)]">
-        <span class="font-mono-code text-xs text-[var(--muted)]">#{grab.number}</span>
-        <span class="min-w-0 flex-1 truncate">{grab.title}</span>
-        <span class="shrink-0 font-bold text-[var(--accent)]">Grab it ↗</span>
-      </a>
-    )}
-
-    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
-      {item.ownerXHandle ? (
-        <a href={`https://x.com/${item.ownerXHandle}`} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)]">
-          Message @{item.ownerXHandle} on X ↗
-        </a>
-      ) : item.isOwner ? (
-        <a href="/me" class="underline underline-offset-4 hover:text-[var(--text)]">Add X handle</a>
-      ) : (
-        <span />
+    <div class="ml-auto flex items-center gap-3">
+      {item.isOwner && !isDemoMode && (
+        <EditListing
+          client:load
+          listingId={item.id}
+          pitch={item.pitch}
+          stuckOn={item.stuckOn}
+          helpTypes={item.helpTypes}
+          tags={item.tags}
+          xHandle={item.ownerXHandle}
+        />
       )}
-      {rest.length > 0 && (
-        <button type="button" data-disclosure-toggle={panelId} aria-expanded="false" aria-controls={panelId} class="inline-flex cursor-pointer items-center gap-1 py-2 font-medium hover:text-[var(--text)]">
-          <span class="tabular-nums">{rest.length} more open</span>
-          <span class="disclosure-chevron" aria-hidden="true">▾</span>
-        </button>
+      <VoteButton
+        client:load
+        listingId={item.id}
+        initialCount={item.voteCount}
+        initialVoted={item.hasVoted}
+        isSignedIn={isSignedIn}
+        authEnabled={authEnabled}
+        isOwner={item.isOwner}
+        isDemoMode={isDemoMode}
+        layout="row"
+      />
+    </div>
+  </header>
+
+  <div class={`grid flex-1 grid-cols-1 ${featured && preview.length > 0 ? 'lg:grid-cols-[1.15fr_1fr]' : ''}`}>
+    <div class="flex min-w-0 flex-col gap-4 px-5 py-6 sm:px-7">
+      <div class="border-l-4 border-[var(--accent)] pl-4">
+        <span class="text-xs font-bold text-[var(--accent)]">Stuck on</span>
+        <a href={repoUrl} class="block">
+          <p class={`font-display mt-1 break-words font-bold leading-snug text-[var(--text)] hover:text-[var(--accent-soft)] line-clamp-4 ${featured ? 'text-2xl sm:text-3xl' : 'text-xl'}`}>
+            {item.stuckOn}
+          </p>
+        </a>
+      </div>
+      {item.pitch && <p class="text-sm text-[var(--muted)] line-clamp-2">{item.pitch}</p>}
+      {item.helpTypes.length > 0 && (
+        <div class="mt-auto flex flex-wrap items-center gap-2">
+          <span class="text-xs text-[var(--muted)]">Needs</span>
+          {item.helpTypes.map((type) => (
+            <span class="rounded-full bg-[var(--accent-bg)] px-3 py-1 text-xs font-bold text-[var(--accent-soft)]">{type}</span>
+          ))}
+        </div>
       )}
     </div>
 
-    {rest.length > 0 && (
-      <div id={panelId} class="disclosure-panel" data-open="false" inert>
-        <div class="disclosure-inner">
-          <ul class="divide-y divide-[var(--border)] border-t border-[var(--border)] text-[13px]">
-            {rest.map((entry) => (
-              <li class="flex items-center gap-3 py-2.5">
-                <span class="font-mono-code text-xs text-[var(--muted)]">#{entry.number}</span>
-                <a href={entry.url} target="_blank" rel="noopener noreferrer" class="min-w-0 flex-1 truncate hover:text-[var(--accent)]">
-                  {entry.title}
-                </a>
-                <span class="shrink-0 text-[11px] text-[var(--muted)]">
-                  {entry.kind === 'pr' ? (entry.needsReview ? 'Needs review' : 'PR') : (entry.labels[0] ?? 'Issue')}
-                </span>
-              </li>
-            ))}
-          </ul>
+    {preview.length > 0 && (
+      <div class={`min-w-0 border-t border-[var(--border)] bg-[var(--bg)]/60 px-5 py-5 sm:px-7 ${featured ? 'lg:border-l lg:border-t-0' : ''}`}>
+        <div class="flex items-baseline justify-between gap-3">
+          <h3 class="text-sm font-bold">Jump in</h3>
+          <span class="text-xs text-[var(--muted)]">{summary} open</span>
         </div>
+        <ul class="mt-3 space-y-2">
+          {preview.map((entry) => (
+            <li>
+              <a href={entry.url} target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm hover:border-[var(--accent)]">
+                <span class="shrink-0 font-mono-code text-xs text-[var(--muted)]">#{entry.number}</span>
+                <span class="min-w-0 flex-1 truncate">{entry.title}</span>
+                <span class="shrink-0 text-xs font-bold text-[var(--accent)]">
+                  {entry.kind === 'pr' ? 'Review' : 'Grab it'} ↗
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        {openItems.length > preview.length && (
+          <a href={repoUrl} class="mt-3 inline-block text-xs text-[var(--muted)] hover:text-[var(--accent)]">
+            See {openItems.length - preview.length} more →
+          </a>
+        )}
       </div>
     )}
   </div>
-</article>
 
-<script>
-  document.querySelectorAll<HTMLButtonElement>('[data-disclosure-toggle]').forEach((btn) => {
-    if (btn.dataset.bound === 'true') return;
-    btn.dataset.bound = 'true';
-    btn.addEventListener('click', () => {
-      const panel = document.getElementById(btn.getAttribute('data-disclosure-toggle') ?? '');
-      if (!panel) return;
-      const next = btn.getAttribute('aria-expanded') !== 'true';
-      btn.setAttribute('aria-expanded', String(next));
-      panel.setAttribute('data-open', String(next));
-      panel.toggleAttribute('inert', !next);
-    });
-  });
-</script>
+  <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] px-5 py-3 sm:px-7">
+    {item.ownerXHandle ? (
+      <a href={`https://x.com/${item.ownerXHandle}`} target="_blank" rel="noopener noreferrer" class="btn-flare px-5 py-2 text-xs">
+        Message @{item.ownerXHandle} on X ↗
+      </a>
+    ) : item.isOwner ? (
+      <a href="/me" class="text-xs underline underline-offset-4">Add X handle</a>
+    ) : (
+      <span />
+    )}
+    <a href={repoUrl} class="text-xs font-bold text-[var(--muted)] hover:text-[var(--accent)]">Open project →</a>
+  </footer>
+</article>

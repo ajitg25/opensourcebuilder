@@ -45,6 +45,7 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
     <meta property="og:title" content={title} />
@@ -69,19 +70,18 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>
   <body class="min-h-screen flex flex-col">
-    <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur">
+    <header class="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/95 text-[var(--text)] backdrop-blur">
       <div class="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-        <div class="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
+        <div class="contents lg:flex lg:min-w-0 lg:items-center lg:gap-6">
           <a href="/" class="flex items-center gap-2 font-semibold tracking-tight text-[var(--text)] no-underline">
             <svg class="h-7 w-7 text-[var(--accent)]" viewBox="0 0 32 32" fill="none" aria-hidden="true">
               <path d="M16 2c1 6 8 8 8 16a8 8 0 1 1-16 0c0-4 2-6 4-8 0 3 1 4 2.500 4C17 11 14 8 16 2Z" fill="currentColor" />
               <circle cx="16" cy="21" r="3" fill="var(--bg)" />
             </svg>
-            <span class="font-display text-lg font-bold">opensourcebuilder</span>
-            <span class="hidden sm:inline font-mono-code text-xs text-[var(--muted)]">.pages.dev</span>
+            <span class="font-display text-base font-bold sm:text-lg">opensourcebuilder</span>
           </a>
 
-          <nav aria-label="Primary navigation" class="flex items-center gap-1 text-sm">
+          <nav aria-label="Primary navigation" class="order-last flex w-full items-center gap-1 text-sm lg:order-none lg:w-auto">
             <a
               href="/projects"
               class={`rounded-md px-2.5 py-1.5 font-medium transition-colors ${
@@ -115,15 +115,15 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
           </nav>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <form action={searchAction} method="get" class="hidden md:block">
+        <div class="flex items-center gap-2 sm:gap-2.5">
+          <form action={searchAction} method="get" class="hidden xl:block">
             <input
               type="search"
               name="q"
               value={searchQuery}
               placeholder="Search repos or programs..."
               aria-label="Search repositories or programs"
-              class="h-8 w-52 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
+              class="h-8 w-40 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
             />
           </form>
 
@@ -131,7 +131,7 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
 
           <a
             href="/submit"
-            class="btn-flare inline-flex h-9 items-center px-4 text-[13px]"
+            class="btn-flare inline-flex h-9 items-center px-4 text-xs"
           >
             Send a flare
           </a>
@@ -186,7 +186,6 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
           <a href="/sponsors" class="hover:text-[var(--text)]">Sponsors</a>
           <a href="/ambassadors" class="hover:text-[var(--text)]">Ambassadors</a>
           <a href="/rules" class="hover:text-[var(--text)]">Project Rules</a>
-          <a href="/api/programs.json" class="hover:text-[var(--text)]">Programs JSON</a>
           <a href="/rss.xml" class="hover:text-[var(--text)]">RSS</a>
         </div>
       </div>

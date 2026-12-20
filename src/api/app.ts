@@ -683,9 +683,12 @@ apiApp.post('/listings/:id/vote', async (c) => {
 });
 
 apiApp.patch('/listings/:id', async (c) => {
-  const user = c.get('user');
   const env = c.get('env');
-  if (!user) return c.json({ error: 'Sign in required' }, 401);
+  // Signed-in users own by account. While sign-in is off, the publisher's browser cookie is the owner.
+  const guestCookie = isAuthConfigured(env) ? null : readCookieValue(c.req.raw, 'os_voter_id');
+  const ownerId =
+    c.get('user')?.id ?? (guestCookie && /^guest_[a-zA-Z0-9_-]{8,64}$/.test(guestCookie) ? guestCookie : null);
+  if (!ownerId) return c.json({ error: 'Sign in required' }, 401);
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
   const listingId = Number(c.req.param('id'));
@@ -696,7 +699,7 @@ apiApp.patch('/listings/:id', async (c) => {
     .where(eq(schema.listings.id, listingId))
     .limit(1);
 
-  if (!listing || listing.ownerUserId !== user.id) {
+  if (!listing || listing.ownerUserId !== ownerId) {
     return c.json({ error: 'Not found' }, 404);
   }
 
@@ -704,6 +707,9 @@ apiApp.patch('/listings/:id', async (c) => {
     stuckOn?: string;
     pitch?: string;
     status?: 'live' | 'hidden';
+    helpTypes?: HelpType[];
+    tags?: string[];
+    xHandle?: string;
   };
 
   const updates: Partial<typeof schema.listings.$inferInsert> = {};
@@ -725,7 +731,31 @@ apiApp.patch('/listings/:id', async (c) => {
     }
   }
 
-  await db.update(schema.listings).set(updates).where(eq(schema.listings.id, listingId));
+  const allowedHelp: string[] = ['code', 'ai-credits', 'design', 'testing', 'docs', 'feedback', 'infra'];
+  if (Array.isArray(body.helpTypes)) {
+    const helpTypes = body.helpTypes.filter((t) => allowedHelp.includes(t));
+    if (helpTypes.length === 0) return c.json({ error: 'Pick at least one help type.' }, 400);
+    updates.helpTypes = helpTypes;
+  }
+  let xHandle: string | null = null;
+  if (typeof body.xHandle === 'string') {
+    xHandle = normalizeXHandle(body.xHandle);
+    if (!xHandle) return c.json({ error: 'Enter a valid X handle (1–15 letters, numbers, or underscores).' }, 400);
+  }
+
+  if (Object.keys(updates).length > 0) {
+    await db.update(schema.listings).set(updates).where(eq(schema.listings.id, listingId));
+  }
+  if (xHandle) {
+    await db.update(schema.user).set({ xHandle, updatedAt: new Date() }).where(eq(schema.user.id, ownerId));
+  }
+  if (Array.isArray(body.tags)) {
+    const tags = [...new Set(body.tags.map((t) => String(t).trim().toLowerCase()).filter(Boolean))].slice(0, 5);
+    await db.delete(schema.listingTags).where(eq(schema.listingTags.listingId, listingId));
+    if (tags.length > 0) {
+      await db.insert(schema.listingTags).values(tags.map((tag) => ({ listingId, tag })));
+    }
+  }
   return c.json({ ok: true });
 });
 

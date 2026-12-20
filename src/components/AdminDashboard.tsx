@@ -199,7 +199,7 @@ export default function AdminDashboard({
                     <div key={s.id} className="rounded border border-[var(--border)] bg-[var(--bg)] p-3 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-semibold">{s.name}</div>
-                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-mono-code text-[11px] text-[var(--accent)]">
+                        <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-mono-code text-xs text-[var(--accent)]">
                           {s.url}
                         </a>
                         {s.note && <p className="text-xs text-[var(--muted)]">{s.note}</p>}
@@ -301,11 +301,11 @@ export default function AdminDashboard({
                   <div>
                     <span className="font-medium text-[var(--text)]">{p.name}</span>
                     {p.needsRecheck && (
-                      <span className="ml-2 rounded bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] text-[var(--warning)]">
+                      <span className="ml-2 rounded bg-[var(--warning-bg)] px-1.5 py-0.5 text-xs text-[var(--warning)]">
                         Needs re-check
                       </span>
                     )}
-                    <div className="text-[11px] text-[var(--muted)]">
+                    <div className="text-xs text-[var(--muted)]">
                       Checked {new Date(p.lastCheckedAt).toLocaleDateString()} · {p.status}
                     </div>
                   </div>

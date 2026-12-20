@@ -92,7 +92,7 @@ export default function XHandlePrompt() {
                 Later
               </button>
             </form>
-            {error && <span className="w-full text-[11px] text-[var(--danger)]">{error}</span>}
+            {error && <span className="w-full text-xs text-[var(--danger)]">{error}</span>}
           </>
         )}
       </div>

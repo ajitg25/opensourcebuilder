@@ -169,7 +169,7 @@ export default function SettingsManager({
                     <span className="font-mono-code text-sm font-semibold text-[var(--text)]">
                       {item.fullName}
                     </span>
-                    <span className="ml-2 rounded border border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--muted)]">
+                    <span className="ml-2 rounded border border-[var(--border)] px-1.5 py-0.5 text-xs text-[var(--muted)]">
                       {item.status}
                     </span>
                     <span className="ml-2 text-xs text-[var(--muted)]">{item.voteCount} votes</span>

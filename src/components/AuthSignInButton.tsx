@@ -59,7 +59,7 @@ export default function AuthSignInButton({
         <span>{loading ? 'Connecting...' : label}</span>
       </button>
       {error && (
-        <span className="mt-1 max-w-[260px] text-right text-[11px] text-[var(--warning)]">
+        <span className="mt-1 max-w-[260px] text-right text-xs text-[var(--warning)]">
           {error}
         </span>
       )}
