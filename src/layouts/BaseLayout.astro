@@ -198,5 +198,14 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
         el.style.setProperty('--my', e.clientY - r.top + 'px');
       }, { passive: true });
     </script>
+    {/* Cloudflare Web Analytics, live site only. The token is public by design. */}
+    {Astro.url.hostname === 'opensourcebuilder.pages.dev' && (
+      <script
+        is:inline
+        type="module"
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon='{"token": "c736f5e40d8e415a88a00d25f3959a00"}'
+      />
+    )}
   </body>
 </html>
