@@ -1,43 +1,59 @@
 @import "tailwindcss";
 
-:root {
-  --bg: #0b0f14;
-  --surface: #121821;
-  --surface-elevated: #171f2b;
-  --border: #232c38;
-  --text: #e6edf3;
-  --muted: #8b97a6;
-  --accent: #3fb950;
-  --accent-bg: rgba(63, 185, 80, 0.12);
-  --accent-border: rgba(63, 185, 80, 0.35);
-  --warning: #d29922;
-  --warning-bg: rgba(210, 153, 34, 0.12);
-  --danger: #f85149;
-  --danger-bg: rgba(248, 81, 73, 0.12);
+:root,
+.night {
+  --bg: #07080d;
+  --surface: #10121b;
+  --surface-elevated: #171a26;
+  --border: #252938;
+  --text: #f7f3ea;
+  --muted: #9aa0b4;
+  --accent: #ff5b2e;
+  --accent-soft: #ffb08f;
+  --on-accent: #170600;
+  --accent-bg: rgba(255, 91, 46, 0.13);
+  --accent-border: rgba(255, 91, 46, 0.45);
+  --warning: #f5bd3d;
+  --warning-bg: rgba(245, 189, 61, 0.13);
+  --success: #4fd69c;
+  --success-bg: rgba(79, 214, 156, 0.13);
+  --danger: #ff6b81;
+  --danger-bg: rgba(255, 107, 129, 0.13);
 }
 
 html.light {
-  --bg: #ffffff;
-  --surface: #f6f8fa;
+  --bg: #f7f3ea;
+  --surface: #fffdf8;
   --surface-elevated: #ffffff;
-  --border: #d8dee4;
-  --text: #1f2328;
-  --muted: #59636e;
-  --accent: #1a7f37;
-  --accent-bg: rgba(26, 127, 55, 0.1);
-  --accent-border: rgba(26, 127, 55, 0.35);
-  --warning: #9a6700;
-  --warning-bg: rgba(154, 103, 0, 0.1);
-  --danger: #cf222e;
-  --danger-bg: rgba(207, 34, 46, 0.1);
+  --border: #e4dccb;
+  --text: #15131a;
+  --muted: #5f5a68;
+  --accent: #bd3608;
+  --accent-soft: #bd3608;
+  --on-accent: #ffffff;
+  --accent-bg: rgba(189, 54, 8, 0.09);
+  --accent-border: rgba(189, 54, 8, 0.4);
+  --warning: #855a00;
+  --warning-bg: rgba(133, 90, 0, 0.1);
+  --success: #12704a;
+  --success-bg: rgba(18, 112, 74, 0.1);
+  --danger: #c01f3c;
+  --danger-bg: rgba(192, 31, 60, 0.1);
 }
 
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+.font-display {
+  font-family: 'Bricolage Grotesque', 'DM Sans', sans-serif;
+  letter-spacing: -0.025em;
 }
 
 .font-mono-code {
@@ -52,13 +68,76 @@ body {
 .card-surface {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 18px;
 }
 
 .stuck-box {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 12px;
+}
+
+/* Cards that catch the light under the cursor (--mx/--my set in BaseLayout) */
+.spot {
+  position: relative;
+  isolation: isolate;
+  transition: transform 200ms ease-out, border-color 200ms ease-out;
+}
+
+.spot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--accent-bg), transparent 65%);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.spot:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent-border);
+}
+
+.spot:hover::before {
+  opacity: 1;
+}
+
+.btn-flare {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 999px;
+  font-weight: 700;
+  transition: transform 150ms ease-out, filter 150ms ease-out;
+}
+
+.btn-flare:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.hero-art {
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  mix-blend-mode: screen;
+}
+
+.spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+  animation: spark 550ms ease-out forwards;
+}
+
+@keyframes spark {
+  from { transform: translate(-50%, -50%) rotate(var(--a)) translateY(0); opacity: 1; }
+  to { transform: translate(-50%, -50%) rotate(var(--a)) translateY(-42px) scale(0.2); opacity: 0; }
 }
 
 .disclosure-panel {
@@ -82,4 +161,12 @@ body {
 
 button[aria-expanded="true"] .disclosure-chevron {
   transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .spot:hover, .btn-flare:hover { transform: none; }
 }

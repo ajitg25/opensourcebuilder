@@ -80,7 +80,7 @@ export default function XHandlePrompt() {
               <button
                 type="submit"
                 disabled={busy || !handle.trim()}
-                className="h-7 rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[#0B0F14] hover:opacity-90 cursor-pointer disabled:opacity-50"
+                className="h-7 rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] hover:opacity-90 cursor-pointer disabled:opacity-50"
               >
                 {busy ? 'Saving...' : 'Save'}
               </button>

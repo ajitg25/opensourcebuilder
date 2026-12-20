@@ -171,7 +171,7 @@ export default function AdminDashboard({
                         <button
                           type="button"
                           onClick={() => decideListing(item.id, 'approve')}
-                          className="rounded bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[#0B0F14] cursor-pointer"
+                          className="rounded bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[var(--on-accent)] cursor-pointer"
                         >
                           Approve
                         </button>
@@ -208,7 +208,7 @@ export default function AdminDashboard({
                         <button
                           type="button"
                           onClick={() => decideSuggestion(s.id, 'accepted')}
-                          className="rounded bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[#0B0F14] cursor-pointer"
+                          className="rounded bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--on-accent)] cursor-pointer"
                         >
                           Mark accepted
                         </button>
@@ -245,7 +245,7 @@ export default function AdminDashboard({
                       <button
                         type="button"
                         onClick={() => decideReport(r.id, 'actioned')}
-                        className="rounded bg-[var(--accent)] px-2.5 py-1 font-semibold text-[#0B0F14] cursor-pointer"
+                        className="rounded bg-[var(--accent)] px-2.5 py-1 font-semibold text-[var(--on-accent)] cursor-pointer"
                       >
                         Actioned
                       </button>
@@ -288,7 +288,7 @@ export default function AdminDashboard({
               <input required placeholder="How to apply" value={newProg.howToApply} onChange={(e) => setNewProg({ ...newProg, howToApply: e.target.value })} className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5" />
               <div className="flex items-center justify-between">
                 <span className="text-[var(--accent)]">{saveMsg}</span>
-                <button type="submit" className="rounded-lg bg-[var(--accent)] px-4 py-1.5 font-semibold text-[#0B0F14] cursor-pointer">
+                <button type="submit" className="rounded-lg bg-[var(--accent)] px-4 py-1.5 font-semibold text-[var(--on-accent)] cursor-pointer">
                   Save program
                 </button>
               </div>

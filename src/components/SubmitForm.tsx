@@ -26,14 +26,16 @@ export default function SubmitForm({
   userLogin,
   initialXHandle = null,
   authEnabled = false,
+  initialRepo = '',
 }: {
   userLogin: string | null;
   initialXHandle?: string | null;
   authEnabled?: boolean;
+  initialRepo?: string;
 }) {
   const [userRepos, setUserRepos] = useState<UserRepoOption[]>([]);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
-  const [repoInput, setRepoInput] = useState('');
+  const [repoInput, setRepoInput] = useState(initialRepo);
   const [languageInput, setLanguageInput] = useState('');
   const [githubHandle, setGithubHandle] = useState(userLogin ?? '');
   const [xHandle, setXHandle] = useState(initialXHandle ?? '');
@@ -89,6 +91,11 @@ export default function SubmitForm({
       setChecking(false);
     }
   }
+
+  // A repo pasted on the home page is checked as soon as the form loads.
+  useEffect(() => {
+    if (initialRepo) void runCheck(initialRepo);
+  }, [initialRepo]);
 
   function toggleHelpType(ht: HelpType) {
     setHelpTypes((prev) =>
@@ -156,25 +163,25 @@ export default function SubmitForm({
     return (
       <div className="card-surface p-6 space-y-4">
         <h2 className="text-lg font-bold text-[var(--accent)]">
-          {success.status === 'live' ? 'Your repo is live on the board!' : 'Submitted to the review queue'}
+          {success.status === 'live' ? 'Your repo is live on Projects!' : 'Submitted to the review queue'}
         </h2>
         <p className="text-sm text-[var(--muted)]">
           {success.status === 'live'
             ? 'Open issues and PRs have been synced from GitHub.'
-            : 'Newer accounts or flagged listings are briefly reviewed before appearing on the main board.'}
+            : 'Newer accounts or flagged listings are briefly reviewed before appearing on the Projects page.'}
         </p>
         <div className="flex gap-3">
           <a
             href={`/r/${o}/${r}`}
-            className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#0B0F14]"
+            className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)]"
           >
             View listing
           </a>
           <a
-            href="/"
+            href="/projects"
             className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--text)]"
           >
-            Back to Board
+            Back to Projects
           </a>
         </div>
       </div>
@@ -410,7 +417,7 @@ export default function SubmitForm({
           <div>
             <div className="flex justify-between text-xs mb-1">
               <label className="font-medium text-[var(--muted)]">
-                Why you need someone / what you’re stuck on <span className="font-normal">(shown on the board)</span>
+                Why you need someone / what you’re stuck on <span className="font-normal">(shown on Projects)</span>
               </label>
               <span className="font-mono-code text-[var(--muted)]">{stuckOn.length}/500</span>
             </div>
@@ -518,14 +525,14 @@ export default function SubmitForm({
           <p className="text-xs text-[var(--muted)]">
             By publishing, you confirm your listing follows the{' '}
             <a href="/rules" className="text-[var(--accent)] hover:underline">
-              board rules
+              project rules
             </a>
             .
           </p>
           <button
             type="submit"
             disabled={submitting || (visibility === 'public' && checkResult !== null && !checkResult.ok)}
-            className="rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[#0B0F14] hover:opacity-90 cursor-pointer disabled:opacity-50"
+            className="rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--on-accent)] hover:opacity-90 cursor-pointer disabled:opacity-50"
           >
             {submitting ? 'Publishing...' : 'Publish repo'}
           </button>

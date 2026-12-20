@@ -1,56 +1,23 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import RepoCard from '../components/RepoCard.astro';
-import { getSessionUser, isAuthConfigured, readCookieValue } from '../lib/auth';
-import { getBoardListings, getClosingSoonPrograms, type BoardTab } from '../lib/data';
+import Hero from '../components/Hero.astro';
+import { getSessionUser } from '../lib/auth';
+import { getBoardListings, getClosingSoonPrograms } from '../lib/data';
 import { resolveEnv } from '../lib/env';
 import { formatShortDate } from '../lib/ranking';
 
 const env = resolveEnv(Astro.locals.runtime?.env);
 const user = await getSessionUser(Astro.request, env);
-const authEnabled = isAuthConfigured(env);
-const guestId = !user && !authEnabled ? readCookieValue(Astro.request, 'os_voter_id') : null;
 
-const url = Astro.url;
-const tabParam = url.searchParams.get('tab') as BoardTab | null;
-const tab: BoardTab =
-  tabParam && ['trending', 'new', 'top', 'needs-help'].includes(tabParam) ? tabParam : 'trending';
-const language = url.searchParams.get('lang') ?? '';
-const helpType = url.searchParams.get('help') ?? '';
-const q = url.searchParams.get('q') ?? '';
-
-const [{ listings, languages, isDemoMode }, sidebarPrograms] = await Promise.all([
-  getBoardListings(env, {
-    tab,
-    language,
-    helpType,
-    q,
-    viewerUserId: user?.id ?? guestId ?? null,
-    viewerLogin: user?.githubLogin ?? null,
-  }),
-  getClosingSoonPrograms(env, 3),
-]);
-
-function buildUrl(overrides: Record<string, string>) {
-  const params = new URLSearchParams(url.searchParams);
-  for (const [k, v] of Object.entries(overrides)) {
-    if (!v) params.delete(k);
-    else params.set(k, v);
-  }
-  const qs = params.toString();
-  return qs ? `/?${qs}` : '/';
+// Older links filtered projects from the home page.
+if (['tab', 'lang', 'help', 'q'].some((key) => Astro.url.searchParams.has(key))) {
+  return Astro.redirect(`/projects${Astro.url.search}`);
 }
 
-const HELP_OPTIONS = [
-  { value: '', label: 'All help types' },
-  { value: 'code', label: 'Code' },
-  { value: 'ai-credits', label: 'AI Credits' },
-  { value: 'design', label: 'Design' },
-  { value: 'testing', label: 'Testing' },
-  { value: 'docs', label: 'Docs' },
-  { value: 'feedback', label: 'Feedback' },
-  { value: 'infra', label: 'Infra' },
-];
+const [{ listings }, sidebarPrograms] = await Promise.all([
+  getBoardListings(env, { tab: 'trending', language: '', helpType: '', q: '' }),
+  getClosingSoonPrograms(env, 6),
+]);
 ---
 
 <BaseLayout
@@ -58,142 +25,29 @@ const HELP_OPTIONS = [
   description="Stuck on your side project or out of AI credits? Post your GitHub repo, showcase open PRs & issues, and let the community push it forward."
   canonicalPath="/"
   user={user}
-  activeNav="board"
-  searchQuery={q}
-  searchAction="/"
+  activeNav="home"
+  bleed
 >
-  {isDemoMode && (
-    <div class="mb-6 border-b border-[var(--border)] pb-3 text-xs text-[var(--muted)] flex flex-wrap items-center justify-between gap-2">
-      <span>
-        <strong class="font-medium text-[var(--text)]">Preview mode:</strong> Showing seeded repos and programs. Add <code class="font-mono-code">DATABASE_URL</code> in <code class="font-mono-code">.dev.vars</code> for live persistence.
-      </span>
-      <a href="/sponsors" class="hover:text-[var(--text)] transition-colors">Browse 30 programs →</a>
-    </div>
-  )}
+  <Hero slot="hero" featured={listings.slice(0, 3)} />
 
-  <section class="pt-4 pb-10">
-    <h1 class="text-2xl sm:text-[28px] font-semibold tracking-tight text-[var(--text)]">
-      Builders who need a hand. Pick one and help.
-    </h1>
-    <p class="mt-2 text-sm text-[var(--muted)]">
-      Upvote active open-source repos and jump into open issues or reach out on X to collaborate.
-    </p>
-  </section>
-
-  <div class="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_260px]">
-    <div>
-      {/* Clean underline filter tabs + minimal selects */}
-      <div class="mb-3 flex flex-col gap-3 border-b border-[var(--border)] sm:flex-row sm:items-end sm:justify-between">
-        <div class="flex items-center gap-5 text-sm">
-          {[
-            { id: 'trending', label: 'Trending' },
-            { id: 'new', label: 'New' },
-            { id: 'top', label: 'Top this month' },
-            { id: 'needs-help', label: 'Needs help' },
-          ].map((t) => (
-            <a
-              href={buildUrl({ tab: t.id === 'trending' ? '' : t.id })}
-              class={`-mb-px border-b-2 pb-3 transition-colors whitespace-nowrap ${
-                tab === t.id
-                  ? 'border-[var(--accent)] font-medium text-[var(--text)]'
-                  : 'border-transparent text-[var(--muted)] hover:text-[var(--text)]'
-              }`}
-            >
-              {t.label}
+  {sidebarPrograms.length > 0 && (
+    <section aria-labelledby="fuel">
+      <div class="mb-4 flex items-end justify-between gap-4">
+        <h2 id="fuel" class="text-2xl font-bold">Fuel for your project</h2>
+        <a href="/sponsors" class="text-sm text-[var(--muted)] hover:text-[var(--accent)]">All credits and sponsors →</a>
+      </div>
+      <ul class="flex snap-x gap-3 overflow-x-auto pb-3 pt-1">
+        {sidebarPrograms.map((prog) => (
+          <li class="w-[250px] shrink-0 snap-start">
+            <a href={`/programs/${prog.slug}`} class="card-surface spot flex h-full flex-col gap-4 p-4">
+              <span class="font-bold leading-snug">{prog.name}</span>
+              <span class="mt-auto font-mono-code text-xs text-[var(--accent-soft)]">
+                {prog.deadline ? `Closes ${formatShortDate(prog.deadline)}` : 'Open, rolling'}
+              </span>
             </a>
-          ))}
-        </div>
-
-        <form method="get" action="/" class="flex items-center gap-3 pb-2.5 text-xs">
-          {tab !== 'trending' && <input type="hidden" name="tab" value={tab} />}
-          {q && <input type="hidden" name="q" value={q} />}
-          <select
-            name="lang"
-            aria-label="Filter by language"
-            onchange="this.form.submit()"
-            class="h-7 rounded-md border border-[var(--border)] bg-transparent px-2 text-[var(--muted)] hover:text-[var(--text)] focus:text-[var(--text)] cursor-pointer"
-          >
-            <option value="">All languages</option>
-            {languages.map((lang) => (
-              <option value={lang} selected={language.toLowerCase() === lang.toLowerCase()}>
-                {lang}
-              </option>
-            ))}
-          </select>
-
-          <select
-            name="help"
-            aria-label="Filter by help type"
-            onchange="this.form.submit()"
-            class="h-7 rounded-md border border-[var(--border)] bg-transparent px-2 text-[var(--muted)] hover:text-[var(--text)] focus:text-[var(--text)] cursor-pointer"
-          >
-            {HELP_OPTIONS.map((opt) => (
-              <option value={opt.value} selected={helpType === opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </form>
-      </div>
-
-      {/* Repo Rows separated by thin horizontal dividers */}
-      {listings.length === 0 ? (
-        <div class="py-12 text-center">
-          <p class="text-sm text-[var(--muted)]">No repositories match these filters yet.</p>
-          <a
-            href="/"
-            class="mt-3 inline-block text-xs font-medium text-[var(--muted)] hover:text-[var(--text)] underline underline-offset-4"
-          >
-            Reset filters
-          </a>
-        </div>
-      ) : (
-        <div class="divide-y divide-[var(--border)]">
-          {listings.map((item) => (
-            <RepoCard item={item} isSignedIn={Boolean(user)} authEnabled={authEnabled} isDemoMode={isDemoMode} />
-          ))}
-        </div>
-      )}
-    </div>
-
-    {/* Light, minimal right sidebar */}
-    <aside class="lg:pt-2 space-y-5">
-      <div>
-        <div class="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-          <h2 class="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-            Programs open &amp; closing soon
-          </h2>
-          <a href="/sponsors" class="text-xs text-[var(--muted)] hover:text-[var(--text)] transition-colors">
-            All →
-          </a>
-        </div>
-
-        <ul class="divide-y divide-[var(--border)]/60">
-          {sidebarPrograms.map((prog) => (
-            <li class="py-3">
-              <a href={`/programs/${prog.slug}`} class="group flex items-center justify-between gap-3">
-                <span class="text-[13px] text-[var(--text)]/90 group-hover:text-[var(--text)] group-hover:underline underline-offset-4 truncate">
-                  {prog.name}
-                </span>
-                <span class="shrink-0 font-mono-code text-[11px] text-[var(--muted)] tabular-nums">
-                  {formatShortDate(prog.deadline)}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <p class="pt-3 border-t border-[var(--border)]/60 text-xs text-[var(--muted)] leading-relaxed">
-        Out of Claude or AI credits?{' '}
-        <a
-          href="/programs/claude-for-open-source"
-          class="text-[var(--text)]/80 hover:text-[var(--text)] underline underline-offset-4"
-        >
-          See Claude for Open Source
-        </a>
-        .
-      </p>
-    </aside>
-  </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
 </BaseLayout>

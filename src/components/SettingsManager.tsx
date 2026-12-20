@@ -134,7 +134,7 @@ export default function SettingsManager({
           <button
             type="submit"
             disabled={savingX}
-            className="h-9 rounded-lg bg-[var(--accent)] px-3.5 text-xs font-semibold text-[#0B0F14] cursor-pointer disabled:opacity-50"
+            className="h-9 rounded-lg bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--on-accent)] cursor-pointer disabled:opacity-50"
           >
             {savingX ? 'Saving...' : 'Save'}
           </button>
@@ -227,7 +227,7 @@ export default function SettingsManager({
                         type="button"
                         disabled={busyId === item.id}
                         onClick={() => handleSaveStuck(item.id)}
-                        className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[#0B0F14] cursor-pointer"
+                        className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--on-accent)] cursor-pointer"
                       >
                         Save note
                       </button>

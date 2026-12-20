@@ -98,7 +98,7 @@ export default function SuggestProgramForm({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-[#0B0F14] cursor-pointer disabled:opacity-50"
+                  className="rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-[var(--on-accent)] cursor-pointer disabled:opacity-50"
                 >
                   {busy ? 'Submitting...' : 'Submit suggestion'}
                 </button>
