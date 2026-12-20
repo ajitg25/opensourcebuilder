@@ -24,14 +24,19 @@ const HELP_TYPES: Array<{ id: HelpType; label: string }> = [
 
 export default function SubmitForm({
   userLogin,
+  initialXHandle = null,
   authEnabled = false,
 }: {
   userLogin: string | null;
+  initialXHandle?: string | null;
   authEnabled?: boolean;
 }) {
   const [userRepos, setUserRepos] = useState<UserRepoOption[]>([]);
+  const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [repoInput, setRepoInput] = useState('');
+  const [languageInput, setLanguageInput] = useState('');
   const [githubHandle, setGithubHandle] = useState(userLogin ?? '');
+  const [xHandle, setXHandle] = useState(initialXHandle ?? '');
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState<GitHubSubmitCheckResult | null>(null);
 
@@ -70,7 +75,10 @@ export default function SubmitForm({
       const data = (await res.json()) as GitHubSubmitCheckResult & { error?: string };
       setCheckResult(data);
       if (data.repo?.description && !pitch) {
-        setPitch(data.repo.description.slice(0, 100));
+        setPitch(data.repo.description.slice(0, 200));
+      }
+      if (data.repo?.language && !languageInput) {
+        setLanguageInput(data.repo.language);
       }
       if (data.repo?.language && !tagsText) {
         setTagsText(data.repo.language.toLowerCase());
@@ -112,13 +120,16 @@ export default function SubmitForm({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          repo: checkResult?.repo?.fullName ?? repoInput,
+          repo: visibility === 'private' ? repoInput : (checkResult?.repo?.fullName ?? repoInput),
+          visibility,
+          language: languageInput.trim() || undefined,
           githubHandle: githubHandle.trim() || undefined,
+          xHandle: xHandle.trim() || undefined,
           pitch,
           stuckOn,
           helpTypes,
           tags,
-          pinnedIssues,
+          pinnedIssues: visibility === 'private' ? [] : pinnedIssues,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -204,7 +215,68 @@ export default function SubmitForm({
             </div>
           )}
 
-          {userRepos.length > 0 && (
+          <div>
+            <label className="block text-xs font-medium text-[var(--muted)] mb-1">
+              Your X (Twitter) handle <span className="text-[var(--text)]">*</span>{' '}
+              <span className="font-normal">(required so collaborators can reach out)</span>
+            </label>
+            <div className="flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3">
+              <span className="text-sm text-[var(--muted)] select-none">@</span>
+              <input
+                type="text"
+                required
+                value={xHandle}
+                onChange={(e) => setXHandle(e.target.value)}
+                placeholder="yourhandle"
+                className="w-full bg-transparent py-2 pl-1 font-mono-code text-sm text-[var(--text)] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">
+              Repository visibility
+            </label>
+            <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1 text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => {
+                  setVisibility('public');
+                  setError(null);
+                }}
+                className={`rounded-md px-3 py-1.5 transition-colors cursor-pointer ${
+                  visibility === 'public'
+                    ? 'bg-[var(--surface-elevated)] text-[var(--text)] border border-[var(--border)]'
+                    : 'text-[var(--muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                Public (verify via GitHub)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVisibility('private');
+                  setCheckResult(null);
+                  setPinnedIssues([]);
+                  setError(null);
+                }}
+                className={`rounded-md px-3 py-1.5 transition-colors cursor-pointer ${
+                  visibility === 'private'
+                    ? 'bg-[var(--surface-elevated)] text-[var(--text)] border border-[var(--border)]'
+                    : 'text-[var(--muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                Private (manual entry)
+              </button>
+            </div>
+            {visibility === 'private' && (
+              <p className="mt-1.5 text-xs text-[var(--muted)]">
+                Private repos skip GitHub API verification. Collaborators can reach out via your X handle.
+              </p>
+            )}
+          </div>
+
+          {visibility === 'public' && userRepos.length > 0 && (
             <div>
               <label className="block text-xs font-medium text-[var(--muted)] mb-1">
                 Quick pick from your public GitHub repos
@@ -229,29 +301,50 @@ export default function SubmitForm({
 
           <div>
             <label className="block text-xs font-medium text-[var(--muted)] mb-1">
-              Or paste a GitHub repository URL or <code className="font-mono-code">owner/repo</code>
+              {visibility === 'public' ? (
+                <>Or paste a GitHub repository URL or <code className="font-mono-code">owner/repo</code></>
+              ) : (
+                <>Repository name (<code className="font-mono-code">owner/repo</code>)</>
+              )}
             </label>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={repoInput}
                 onChange={(e) => setRepoInput(e.target.value)}
-                placeholder="https://github.com/owner/repo"
+                placeholder={visibility === 'public' ? 'https://github.com/owner/repo' : 'owner/my-private-repo'}
                 className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono-code text-sm text-[var(--text)]"
               />
-              <button
-                type="button"
-                onClick={() => runCheck()}
-                disabled={checking || !repoInput.trim()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--accent-border)] cursor-pointer disabled:opacity-50"
-              >
-                {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{checking ? 'Checking...' : 'Check repo'}</span>
-              </button>
+              {visibility === 'public' && (
+                <button
+                  type="button"
+                  onClick={() => runCheck()}
+                  disabled={checking || !repoInput.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:border-[var(--muted)]/60 cursor-pointer disabled:opacity-50"
+                >
+                  {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>{checking ? 'Checking...' : 'Check repo'}</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {checkResult && (
+          {visibility === 'private' && (
+            <div>
+              <label className="block text-xs font-medium text-[var(--muted)] mb-1">
+                Primary language (optional)
+              </label>
+              <input
+                type="text"
+                value={languageInput}
+                onChange={(e) => setLanguageInput(e.target.value)}
+                placeholder="TypeScript, Rust, Python..."
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+              />
+            </div>
+          )}
+
+          {visibility === 'public' && checkResult && (
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 space-y-1.5 text-xs">
               {[
                 { ok: checkResult.checks.existsAndPublic, label: 'Repository exists and is public' },
@@ -275,6 +368,19 @@ export default function SubmitForm({
               {checkResult.error && (
                 <p className="pt-1 text-[var(--danger)]">{checkResult.error}</p>
               )}
+              {checkResult.notAccessibleOrPrivate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVisibility('private');
+                    setCheckResult(null);
+                    setError(null);
+                  }}
+                  className="mt-1 inline-block text-xs font-medium text-[var(--text)] underline underline-offset-4 cursor-pointer"
+                >
+                  List as private repo instead →
+                </button>
+              )}
             </div>
           )}
         </section>
@@ -285,12 +391,14 @@ export default function SubmitForm({
 
           <div>
             <div className="flex justify-between text-xs mb-1">
-              <label className="font-medium text-[var(--muted)]">One-line pitch</label>
-              <span className="font-mono-code text-[var(--muted)]">{pitch.length}/100</span>
+              <label className="font-medium text-[var(--muted)]">
+                Repo description <span className="font-normal">(shown on the repo page)</span>
+              </label>
+              <span className="font-mono-code text-[var(--muted)]">{pitch.length}/200</span>
             </div>
             <input
               type="text"
-              maxLength={100}
+              maxLength={200}
               required
               value={pitch}
               onChange={(e) => setPitch(e.target.value)}
@@ -301,7 +409,9 @@ export default function SubmitForm({
 
           <div>
             <div className="flex justify-between text-xs mb-1">
-              <label className="font-medium text-[var(--muted)]">What I’m stuck on (plain text)</label>
+              <label className="font-medium text-[var(--muted)]">
+                Why you need someone / what you’re stuck on <span className="font-normal">(shown on the board)</span>
+              </label>
               <span className="font-mono-code text-[var(--muted)]">{stuckOn.length}/500</span>
             </div>
             <textarea
@@ -310,7 +420,7 @@ export default function SubmitForm({
               required
               value={stuckOn}
               onChange={(e) => setStuckOn(e.target.value)}
-              placeholder="Out of Claude credits this month and stuck on the WebGL worker refactor. Looking for feedback on PR #18 or help with issue #24."
+              placeholder="Out of Claude credits this month and stuck on the WebGL worker refactor. Looking for someone to review PR #18 or pair on issue #24."
               className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
             />
           </div>
@@ -354,7 +464,8 @@ export default function SubmitForm({
           </div>
         </section>
 
-        {/* Step 3 */}
+        {/* Step 3 (public repos only) */}
+        {visibility === 'public' && (
         <section className="card-surface p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-[var(--text)]">3. Pin up to 3 open issues (optional)</h2>
@@ -395,6 +506,7 @@ export default function SubmitForm({
             </div>
           )}
         </section>
+        )}
 
         {error && (
           <div className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-bg)] px-4 py-2.5 text-xs text-[var(--danger)]">
@@ -412,7 +524,7 @@ export default function SubmitForm({
           </p>
           <button
             type="submit"
-            disabled={submitting || (checkResult !== null && !checkResult.ok)}
+            disabled={submitting || (visibility === 'public' && checkResult !== null && !checkResult.ok)}
             className="rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[#0B0F14] hover:opacity-90 cursor-pointer disabled:opacity-50"
           >
             {submitting ? 'Publishing...' : 'Publish repo'}
@@ -425,40 +537,39 @@ export default function SubmitForm({
         <div className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
           Live card preview
         </div>
-        <div className="card-surface p-4 space-y-2.5">
-          <div className="font-mono-code text-sm font-semibold text-[var(--text)]">
-            {checkResult?.repo?.fullName || repoInput || 'owner/repo'}
-          </div>
-          <p className="text-sm text-[var(--text)]/90">
-            {pitch || 'Your one-line pitch will appear here.'}
-          </p>
-          <div className="stuck-box p-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--accent)]">
-              Stuck on
-            </div>
-            <p className="mt-1 text-xs text-[var(--text)]/90">
-              {stuckOn || 'Share exactly where you need a hand, code review, or AI credits.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {helpTypes.map((ht) => (
-              <span
-                key={ht}
-                className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]"
-              >
-                {ht}
+        <div className="border-t border-b border-[var(--border)] py-5 space-y-2">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="font-mono-code text-[15px] font-semibold text-[var(--text)]">
+              {checkResult?.repo?.fullName || repoInput || 'owner/repo'}
+            </span>
+            {visibility === 'private' && (
+              <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted)] leading-none">
+                Private
               </span>
-            ))}
-            {tagsPreview.map((t) => (
-              <span
-                key={t}
-                className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono-code text-[11px] text-[var(--muted)]"
-              >
-                #{t}
+            )}
+            {xHandle.trim() && (
+              <span className="text-xs text-[var(--muted)]">
+                @{xHandle.trim().replace(/^@/, '')}
+              </span>
+            )}
+          </div>
+          <p className="text-[14px] text-[var(--text)]/85 leading-relaxed line-clamp-2">
+            {stuckOn || 'Why you need someone or what you’re stuck on appears here.'}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs text-[var(--muted)]">
+            {(checkResult?.repo?.language || languageInput.trim()) && (
+              <span>{checkResult?.repo?.language || languageInput.trim()}</span>
+            )}
+            {tagsPreview.slice(0, 3).map((t) => (
+              <span key={t} className="font-mono-code text-[11px]">
+                {t}
               </span>
             ))}
           </div>
         </div>
+        <p className="text-[11px] text-[var(--muted)]">
+          Full repo description is shown on the repo’s detail page.
+        </p>
       </aside>
     </div>
   );

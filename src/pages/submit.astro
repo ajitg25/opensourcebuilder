@@ -38,6 +38,7 @@ const authEnabled = isAuthConfigured(env);
     <SubmitForm
       client:load
       userLogin={user ? (user.githubLogin ?? user.name) : null}
+      initialXHandle={user?.xHandle ?? null}
       authEnabled={authEnabled}
     />
   )}

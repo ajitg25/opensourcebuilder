@@ -78,6 +78,7 @@ export interface GitHubIssueOrPr {
 
 export interface GitHubSubmitCheckResult {
   ok: boolean;
+  notAccessibleOrPrivate?: boolean;
   repo?: GitHubRepoMeta;
   items: GitHubIssueOrPr[];
   checks: {
@@ -143,9 +144,13 @@ export async function checkRepoForSubmit(
   if (!repoRes.ok) {
     return {
       ok: false,
+      notAccessibleOrPrivate: repoRes.status === 404,
       items: [],
       checks: emptyChecks,
-      error: repoRes.status === 404 ? 'Repository not found or not accessible.' : `GitHub API returned ${repoRes.status}.`,
+      error:
+        repoRes.status === 404
+          ? 'Repository not found or private. If this is a private repo, switch to Private above.'
+          : `GitHub API returned ${repoRes.status}.`,
     };
   }
 
@@ -197,6 +202,7 @@ export async function checkRepoForSubmit(
 
   return {
     ok,
+    notAccessibleOrPrivate: raw.private,
     repo: {
       id: raw.id,
       fullName: raw.full_name,

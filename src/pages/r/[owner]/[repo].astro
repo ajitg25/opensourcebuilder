@@ -103,53 +103,71 @@ const jsonLd = listing
               allowComment={true}
             />
             <div class="min-w-0">
-              <h1 class="font-mono-code text-xl sm:text-2xl font-bold text-[var(--text)] break-all">
-                {listing.fullName}
-              </h1>
-              <p class="mt-1 text-sm text-[var(--text)]/90">{listing.pitch}</p>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h1 class="font-mono-code text-xl sm:text-2xl font-bold text-[var(--text)] break-all">
+                  {listing.fullName}
+                </h1>
+                {listing.isPrivate && (
+                  <span class="rounded border border-[var(--border)] px-2 py-0.5 text-xs font-medium text-[var(--muted)]">
+                    Private
+                  </span>
+                )}
+              </div>
+              <p class="mt-1.5 text-sm text-[var(--text)]/90">{listing.pitch}</p>
 
               {/* Stats strip */}
               <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--muted)]">
-                <span>★ {listing.stars} stars</span>
-                <span>⑂ {listing.forks} forks</span>
+                {!listing.isPrivate && <span>★ {listing.stars} stars</span>}
+                {!listing.isPrivate && <span>⑂ {listing.forks} forks</span>}
                 {listing.language && <span>{listing.language}</span>}
-                {listing.licenseName && <span>License: {listing.licenseName}</span>}
-                <span>Last commit: {formatRelativeTime(listing.lastCommitAt)}</span>
-                <span>{listing.openIssuesCount} open issues</span>
-                <span>{listing.openPrsCount} open PRs</span>
+                {!listing.isPrivate && listing.licenseName && <span>License: {listing.licenseName}</span>}
+                <span>Updated {formatRelativeTime(listing.lastCommitAt ?? listing.stuckOnUpdatedAt)}</span>
+                {!listing.isPrivate && <span>{listing.openIssuesCount} open issues</span>}
+                {!listing.isPrivate && <span>{listing.openPrsCount} open PRs</span>}
               </div>
             </div>
           </div>
 
-          <a
-            href={`https://github.com/${listing.fullName}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#0B0F14] hover:opacity-90"
-          >
-            View on GitHub ↗
-          </a>
+          {!listing.isPrivate ? (
+            <a
+              href={`https://github.com/${listing.fullName}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#0B0F14] hover:opacity-90"
+            >
+              View on GitHub ↗
+            </a>
+          ) : listing.ownerXHandle ? (
+            <a
+              href={`https://x.com/${listing.ownerXHandle}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[#0B0F14] hover:opacity-90"
+            >
+              Reach out on X ↗
+            </a>
+          ) : null}
         </div>
 
-        {/* Full-width Stuck-on box */}
-        <div class="stuck-box mt-5 p-4">
+        {/* Full-width Stuck-on section */}
+        <div class="mt-5 border-t border-[var(--border)] pt-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-semibold uppercase tracking-wide text-[var(--accent)]">
+            <span class="text-xs font-medium text-[var(--muted)]">
               What I’m stuck on
             </span>
             <span class="text-xs text-[var(--muted)]">
               updated {formatRelativeTime(listing.stuckOnUpdatedAt)}
             </span>
           </div>
-          <p class="mt-2 whitespace-pre-line text-sm text-[var(--text)]">{listing.stuckOn}</p>
-          <div class="mt-3 flex flex-wrap items-center gap-1.5">
+          <p class="mt-1.5 whitespace-pre-line text-sm text-[var(--text)]/90">{listing.stuckOn}</p>
+          <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
             {listing.helpTypes.map((ht) => (
-              <span class="rounded-md border border-[var(--accent-border)] bg-[var(--accent-bg)] px-2 py-0.5 text-xs font-medium text-[var(--accent)]">
+              <span class="rounded border border-[var(--border)] px-2 py-0.5 text-[11px] text-[var(--text)]/80">
                 {ht}
               </span>
             ))}
             {listing.tags.map((tag) => (
-              <span class="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono-code text-xs text-[var(--muted)]">
+              <span class="font-mono-code text-[11px] text-[var(--muted)]">
                 #{tag}
               </span>
             ))}
@@ -160,6 +178,31 @@ const jsonLd = listing
       {/* Main Content + Right Column */}
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_290px]">
         <div class="card-surface overflow-hidden">
+          {listing.isPrivate ? (
+            <div class="p-6 space-y-2 text-sm">
+              <h2 class="font-semibold text-[var(--text)]">Private repository</h2>
+              <p class="text-[var(--muted)]">
+                This repository is private, so open issues and PRs aren’t synced publicly.{' '}
+                {listing.ownerXHandle ? (
+                  <>
+                    Reach out to{' '}
+                    <a
+                      href={`https://x.com/${listing.ownerXHandle}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-[var(--text)] underline underline-offset-4"
+                    >
+                      @{listing.ownerXHandle} on X
+                    </a>{' '}
+                    to collaborate or request access.
+                  </>
+                ) : (
+                  'Reach out to the builder directly to collaborate or request access.'
+                )}
+              </p>
+            </div>
+          ) : (
+          <>
           <div class="flex items-center justify-between border-b border-[var(--border)] px-4 pt-3">
             <div class="flex items-center gap-4 text-sm font-medium">
               <a
@@ -307,6 +350,8 @@ const jsonLd = listing
               Open on GitHub ↗
             </a>
           </div>
+          </>
+          )}
 
           {listing.voteComments && listing.voteComments.length > 0 && (
             <div class="border-t border-[var(--border)] p-4 space-y-2.5">
@@ -339,12 +384,26 @@ const jsonLd = listing
                 class="h-10 w-10 rounded-full border border-[var(--border)]"
               />
               <div>
-                <div class="font-mono-code text-sm font-semibold text-[var(--text)] group-hover:text-[var(--accent)]">
+                <div class="font-mono-code text-sm font-semibold text-[var(--text)] group-hover:underline underline-offset-4">
                   @{listing.ownerLogin}
                 </div>
                 <div class="text-xs text-[var(--muted)]">View builder profile →</div>
               </div>
             </a>
+
+            {listing.ownerXHandle && (
+              <a
+                href={`https://x.com/${listing.ownerXHandle}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs font-medium text-[var(--text)] hover:border-[var(--muted)]/60 transition-colors"
+              >
+                <svg class="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                </svg>
+                <span>Collab on X (@{listing.ownerXHandle})</span>
+              </a>
+            )}
 
             {otherListings.length > 0 && (
               <div class="border-t border-[var(--border)] pt-3">

@@ -112,7 +112,7 @@ export default function VoteButton({
 
   const baseClass = voted
     ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent)]'
-    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--accent-border)]';
+    : 'border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--muted)]/60 hover:text-[var(--text)]';
 
   return (
     <div className="flex flex-col items-center gap-1">
@@ -129,15 +129,12 @@ export default function VoteButton({
               : `Upvote repository (${count} votes)`
         }
         title={isOwner ? 'You cannot vote for your own repo' : voted ? 'Voted (click to remove)' : 'Upvote'}
-        className={`flex items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${baseClass} ${
-          layout === 'column' ? 'min-w-[54px] flex-col px-2.5 py-2' : 'flex-row gap-2 px-3.5 py-2'
+        className={`flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${baseClass} ${
+          layout === 'column' ? 'min-w-[44px] flex-col gap-0.5 px-2 py-2' : 'flex-row gap-1.5 px-2.5 py-1.5'
         }`}
       >
-        <ChevronUp className={`h-4 w-4 ${voted ? 'stroke-[2.5]' : ''}`} />
-        <span className="font-mono-code text-sm font-semibold leading-none">{count}</span>
-        <span className="text-[10px] font-medium leading-none opacity-85">
-          {isOwner ? 'Owner' : voted ? 'Voted' : 'Vote'}
-        </span>
+        <ChevronUp className={`h-3.5 w-3.5 ${voted ? 'stroke-[2.5]' : 'stroke-[2]'}`} />
+        <span className="font-mono-code text-xs font-semibold leading-none tabular-nums">{count}</span>
       </button>
 
       {allowComment && !isOwner && (

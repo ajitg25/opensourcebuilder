@@ -13,15 +13,40 @@ interface ManagedListing {
 export default function SettingsManager({
   initialListings,
   login,
+  initialXHandle = null,
 }: {
   initialListings: ManagedListing[];
   login: string;
+  initialXHandle?: string | null;
 }) {
   const [listings, setListings] = useState(initialListings);
+  const [xHandle, setXHandle] = useState(initialXHandle ?? '');
+  const [savingX, setSavingX] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [stuckDraft, setStuckDraft] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [xError, setXError] = useState<string | null>(null);
+
+  async function handleSaveX(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSavingX(true);
+    setMessage(null);
+    setXError(null);
+    const res = await fetch('/api/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ xHandle: xHandle.trim() || null }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { xHandle?: string | null; error?: string };
+    if (!res.ok) {
+      setXError(data.error ?? 'Could not update X handle.');
+    } else {
+      setXHandle(data.xHandle ?? '');
+      setMessage(data.xHandle ? `Saved X handle @${data.xHandle}.` : 'Cleared X handle.');
+    }
+    setSavingX(false);
+  }
 
   async function handleSaveStuck(id: number) {
     setBusyId(id);
@@ -83,10 +108,39 @@ export default function SettingsManager({
   return (
     <div className="space-y-6">
       {message && (
-        <div className="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-bg)] px-3 py-2 text-xs text-[var(--accent)]">
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)]">
           {message}
         </div>
       )}
+
+      <section className="card-surface p-5 space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[var(--text)]">X (Twitter) account</h2>
+          <p className="mt-0.5 text-xs text-[var(--muted)]">
+            Shown next to your listed repos so contributors can DM you to collaborate.
+          </p>
+        </div>
+        <form onSubmit={handleSaveX} className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 h-9">
+            <span className="text-xs text-[var(--muted)] select-none">x.com/</span>
+            <input
+              type="text"
+              value={xHandle}
+              onChange={(e) => setXHandle(e.target.value)}
+              placeholder="yourhandle"
+              className="w-44 bg-transparent pl-0.5 font-mono-code text-xs text-[var(--text)] focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={savingX}
+            className="h-9 rounded-lg bg-[var(--accent)] px-3.5 text-xs font-semibold text-[#0B0F14] cursor-pointer disabled:opacity-50"
+          >
+            {savingX ? 'Saving...' : 'Save'}
+          </button>
+        </form>
+        {xError && <p className="text-xs text-[var(--danger)]">{xError}</p>}
+      </section>
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">

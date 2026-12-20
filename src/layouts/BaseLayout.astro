@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import ThemeToggle from '../components/ThemeToggle';
 import AuthSignInButton from '../components/AuthSignInButton';
+import XHandlePrompt from '../components/XHandlePrompt';
 import { isAuthConfigured, type SessionUser } from '../lib/auth';
 import { resolveEnv } from '../lib/env';
 
@@ -161,6 +162,8 @@ const canonicalUrl = `https://opensourcebuilder.pages.dev${canonicalPath}`;
         </div>
       </div>
     </header>
+
+    {user && !user.xHandle && <XHandlePrompt client:load />}
 
     <main class="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6">
       <slot />

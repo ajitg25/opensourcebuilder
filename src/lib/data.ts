@@ -12,8 +12,10 @@ import type { HelpType, ProgramAudience, ProgramKind, ProgramStatus } from '@/db
 export interface RepoCardItem {
   id: number;
   fullName: string;
+  isPrivate: boolean;
   ownerUserId: string;
   ownerLogin: string;
+  ownerXHandle: string | null;
   ownerAvatarUrl: string;
   pitch: string;
   stuckOn: string;
@@ -104,8 +106,10 @@ function mapDemoListing(d: DemoListing, viewerLogin?: string | null): RepoCardIt
   return {
     id: d.id,
     fullName: d.fullName,
+    isPrivate: Boolean(d.isPrivate),
     ownerUserId: `demo-${d.ownerLogin}`,
     ownerLogin: d.ownerLogin,
+    ownerXHandle: d.ownerXHandle ?? null,
     ownerAvatarUrl: d.ownerAvatarUrl,
     pitch: d.pitch,
     stuckOn: d.stuckOn,
@@ -274,8 +278,10 @@ export async function getBoardListings(
     return {
       id: listing.id,
       fullName: listing.fullName,
+      isPrivate: listing.isPrivate,
       ownerUserId: listing.ownerUserId,
       ownerLogin: owner.githubLogin ?? owner.name,
+      ownerXHandle: owner.xHandle ?? null,
       ownerAvatarUrl: owner.avatarUrl ?? owner.image ?? 'https://avatars.githubusercontent.com/u/9919?v=4',
       pitch: listing.pitch,
       stuckOn: listing.stuckOn,
@@ -408,8 +414,10 @@ export async function getListingByFullName(
   const card: RepoCardItem = {
     id: listing.id,
     fullName: listing.fullName,
+    isPrivate: listing.isPrivate,
     ownerUserId: listing.ownerUserId,
     ownerLogin: ownerUser.githubLogin ?? ownerUser.name,
+    ownerXHandle: ownerUser.xHandle ?? null,
     ownerAvatarUrl: ownerUser.avatarUrl ?? ownerUser.image ?? 'https://avatars.githubusercontent.com/u/9919?v=4',
     pitch: listing.pitch,
     stuckOn: listing.stuckOn,
@@ -621,6 +629,7 @@ export async function getUserProfile(env: Env | undefined, login: string) {
     if (userListings.length === 0) return null;
     return {
       login: userListings[0].ownerLogin,
+      xHandle: userListings[0].ownerXHandle,
       avatarUrl: userListings[0].ownerAvatarUrl,
       joinedAt: userListings[0].createdAt,
       votesGivenCount: 14,
@@ -652,14 +661,17 @@ export async function getUserProfile(env: Env | undefined, login: string) {
 
   return {
     login: u.githubLogin ?? u.name,
+    xHandle: u.xHandle ?? null,
     avatarUrl: u.avatarUrl ?? u.image ?? 'https://avatars.githubusercontent.com/u/9919?v=4',
     joinedAt: u.createdAt.toISOString(),
     votesGivenCount: votesRows[0]?.count ?? 0,
     listings: rows.map(({ listing, snapshot }) => ({
       id: listing.id,
       fullName: listing.fullName,
+      isPrivate: listing.isPrivate,
       ownerUserId: listing.ownerUserId,
       ownerLogin: u.githubLogin ?? u.name,
+      ownerXHandle: u.xHandle ?? null,
       ownerAvatarUrl: u.avatarUrl ?? u.image ?? '',
       pitch: listing.pitch,
       stuckOn: listing.stuckOn,
