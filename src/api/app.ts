@@ -682,12 +682,18 @@ apiApp.post('/listings/:id/vote', async (c) => {
   });
 });
 
+// Signed-in users own by account. While sign-in is off, the publisher's browser cookie is the owner.
+function listingOwnerId(c: Context<{ Variables: Variables }>): string | null {
+  const user = c.get('user');
+  if (user) return user.id;
+  if (isAuthConfigured(c.get('env'))) return null;
+  const guest = readCookieValue(c.req.raw, 'os_voter_id');
+  return guest && /^guest_[a-zA-Z0-9_-]{8,64}$/.test(guest) ? guest : null;
+}
+
 apiApp.patch('/listings/:id', async (c) => {
   const env = c.get('env');
-  // Signed-in users own by account. While sign-in is off, the publisher's browser cookie is the owner.
-  const guestCookie = isAuthConfigured(env) ? null : readCookieValue(c.req.raw, 'os_voter_id');
-  const ownerId =
-    c.get('user')?.id ?? (guestCookie && /^guest_[a-zA-Z0-9_-]{8,64}$/.test(guestCookie) ? guestCookie : null);
+  const ownerId = listingOwnerId(c);
   if (!ownerId) return c.json({ error: 'Sign in required' }, 401);
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
@@ -760,9 +766,9 @@ apiApp.patch('/listings/:id', async (c) => {
 });
 
 apiApp.delete('/listings/:id', async (c) => {
-  const user = c.get('user');
   const env = c.get('env');
-  if (!user) return c.json({ error: 'Sign in required' }, 401);
+  const ownerId = listingOwnerId(c);
+  if (!ownerId) return c.json({ error: 'Sign in required' }, 401);
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
   const listingId = Number(c.req.param('id'));
@@ -773,7 +779,7 @@ apiApp.delete('/listings/:id', async (c) => {
     .where(eq(schema.listings.id, listingId))
     .limit(1);
 
-  if (!listing || listing.ownerUserId !== user.id) {
+  if (!listing || listing.ownerUserId !== ownerId) {
     return c.json({ error: 'Not found' }, 404);
   }
 

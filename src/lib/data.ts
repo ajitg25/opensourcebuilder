@@ -369,7 +369,7 @@ export async function getListingByFullName(
   if (rows.length === 0) return { listing: null, otherListings: [], isDemoMode: false };
 
   const { listing, owner: ownerUser, snapshot } = rows[0];
-  if (listing.status !== 'live' && listing.ownerUserId !== viewerUserId) {
+  if (listing.status === 'removed' || (listing.status !== 'live' && listing.ownerUserId !== viewerUserId)) {
     return { listing: null, otherListings: [], isDemoMode: false };
   }
 

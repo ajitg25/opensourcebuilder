@@ -20,6 +20,9 @@ export default function EditListing(props: EditListingProps) {
   const [tags, setTags] = useState(props.tags.join(', '));
   const [xHandle, setXHandle] = useState(props.xHandle ?? '');
   const [saving, setSaving] = useState(false);
+  const confirmDialog = useRef<HTMLDialogElement>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function open() {
@@ -62,6 +65,24 @@ export default function EditListing(props: EditListingProps) {
     setSaving(false);
   }
 
+  async function remove() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/listings/${props.listingId}`, { method: 'DELETE' });
+      if (res.ok) {
+        // The repo page no longer exists once deleted, so always land on the list.
+        window.location.href = '/projects';
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setDeleteError(data.error ?? 'Could not delete.');
+    } catch {
+      setDeleteError('Network error.');
+    }
+    setDeleting(false);
+  }
+
   const field = 'mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-sm text-[var(--text)]';
   const label = 'block text-xs font-medium text-[var(--muted)]';
 
@@ -74,6 +95,40 @@ export default function EditListing(props: EditListingProps) {
       >
         Edit card
       </button>
+      <button
+        type="button"
+        onClick={() => {
+          setDeleteError(null);
+          confirmDialog.current?.showModal();
+        }}
+        className="cursor-pointer rounded-full border border-[var(--border)] px-4 py-2 text-xs font-bold text-[var(--danger)] hover:border-[var(--danger)]"
+      >
+        Delete
+      </button>
+      <dialog
+        ref={confirmDialog}
+        aria-label="Delete your card"
+        className="m-auto w-[min(440px,calc(100vw-2rem))] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-left text-[var(--text)] backdrop:bg-black/70"
+      >
+        <h2 className="text-2xl font-bold">Delete this card?</h2>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          It disappears from Projects. Your GitHub repository is not touched. You cannot list this repo again for 30 days.
+        </p>
+        {deleteError && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{deleteError}</p>}
+        <div className="mt-5 flex justify-end gap-3">
+          <button type="button" onClick={() => confirmDialog.current?.close()} className="cursor-pointer px-4 py-2 text-sm text-[var(--muted)]">
+            Keep it
+          </button>
+          <button
+            type="button"
+            onClick={remove}
+            disabled={deleting}
+            className="cursor-pointer rounded-full border border-[var(--danger)] bg-[var(--danger-bg)] px-6 py-2 text-sm font-bold text-[var(--danger)] disabled:opacity-50"
+          >
+            {deleting ? 'Deleting...' : 'Delete card'}
+          </button>
+        </div>
+      </dialog>
       <dialog
         ref={dialog}
         aria-label="Edit your card"
