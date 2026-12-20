@@ -26,7 +26,6 @@ const { listings, languages, isDemoMode } = await getBoardListings(env, {
   viewerUserId: user?.id ?? guestId ?? null,
   viewerLogin: user?.githubLogin ?? null,
 });
-const filtered = Boolean(language || helpType || q || tab !== 'trending');
 
 function buildUrl(overrides: Record<string, string>) {
   const params = new URLSearchParams(url.searchParams);
@@ -88,17 +87,55 @@ const HELP_OPTIONS = [
       <form method="get" action="/projects" class="flex items-center gap-2 text-sm">
         {tab !== 'trending' && <input type="hidden" name="tab" value={tab} />}
         {q && <input type="hidden" name="q" value={q} />}
-        <select name="lang" aria-label="Filter by language" onchange="this.form.submit()" class="h-10 cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface)] px-4">
-          <option value="">All languages</option>
-          {languages.map((lang) => (
-            <option value={lang} selected={language.toLowerCase() === lang.toLowerCase()}>{lang}</option>
-          ))}
-        </select>
-        <select name="help" aria-label="Filter by help type" onchange="this.form.submit()" class="h-10 cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface)] px-4">
-          {HELP_OPTIONS.map((opt) => (
-            <option value={opt.value} selected={helpType === opt.value}>{opt.label}</option>
-          ))}
-        </select>
+        <div class="relative">
+          <select
+            name="lang"
+            aria-label="Filter by language"
+            onchange="this.form.submit()"
+            class="h-10 cursor-pointer appearance-none rounded-full border border-[var(--border)] bg-[var(--surface)] pl-4 pr-9 text-[var(--text)] transition-colors hover:border-[var(--accent-border)] focus:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25"
+          >
+            <option value="">All languages</option>
+            {languages.map((lang) => (
+              <option value={lang} selected={language.toLowerCase() === lang.toLowerCase()}>{lang}</option>
+            ))}
+          </select>
+          <svg
+            class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m6 8 4 4 4-4" />
+          </svg>
+        </div>
+        <div class="relative">
+          <select
+            name="help"
+            aria-label="Filter by help type"
+            onchange="this.form.submit()"
+            class="h-10 cursor-pointer appearance-none rounded-full border border-[var(--border)] bg-[var(--surface)] pl-4 pr-9 text-[var(--text)] transition-colors hover:border-[var(--accent-border)] focus:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25"
+          >
+            {HELP_OPTIONS.map((opt) => (
+              <option value={opt.value} selected={helpType === opt.value}>{opt.label}</option>
+            ))}
+          </select>
+          <svg
+            class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m6 8 4 4 4-4" />
+          </svg>
+        </div>
       </form>
     </div>
 
@@ -108,9 +145,9 @@ const HELP_OPTIONS = [
         <a href="/projects" class="btn-flare mt-5 inline-block px-5 py-2.5 text-sm">Show all flares</a>
       </div>
     ) : (
-      <div class="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-        {listings.map((item, i) => (
-          <RepoCard item={item} featured={i === 0 && !filtered} isSignedIn={Boolean(user)} authEnabled={authEnabled} isDemoMode={isDemoMode} />
+      <div class="flex flex-col gap-4">
+        {listings.map((item) => (
+          <RepoCard item={item} featured isSignedIn={Boolean(user)} authEnabled={authEnabled} isDemoMode={isDemoMode} />
         ))}
       </div>
     )}
