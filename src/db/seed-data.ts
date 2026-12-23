@@ -494,6 +494,23 @@ export const SEED_PROGRAMS: SeedProgram[] = [
     lastCheckedAt: '2026-12-20T00:00:00Z',
     checkedBy: 'ajitg25',
   },
+  {
+    slug: 'context-dev-ambassadors',
+    name: 'Context.dev Ambassadors',
+    company: 'Context.dev',
+    kind: 'ambassador',
+    audience: ['individuals'],
+    benefits: '100,000 API credits every 30 days during a 90-day pilot (up to three allocations), private Discord, technical feedback, and early access where available.',
+    eligibility: 'Developers, technical creators, and community organizers worldwide, subject to service eligibility. No minimum follower count.',
+    howToApply: 'Fill in the form on the Context.dev Ambassadors page with your background and what you would like to build.',
+    applyUrl: 'https://www.context.dev/ambassadors#apply',
+    sourceUrl: 'https://www.context.dev/ambassadors',
+    deadline: null,
+    status: 'open',
+    lastCheckedAt: '2026-12-23T00:00:00Z',
+    checkedBy: 'ajitg25',
+    notes: 'Requires one useful contribution every 30 days (project, tutorial, integration, video, or workshop) and disclosing the free API credits when sharing it.',
+  },
 ];
 
 export interface DemoListing {
