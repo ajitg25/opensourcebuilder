@@ -1,0 +1,71 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: 'DM Sans', sans-serif; color: #f7f3ea; }
+    .d { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; letter-spacing: -0.03em; line-height: 0.95; }
+    .m { font-family: 'JetBrains Mono', monospace; }
+    .a { position: absolute; }
+    .full { position: absolute; inset: 0; }
+    .cur { position: absolute; left: 0; top: 0; width: 84px; height: 84px; z-index: 50; }
+    #sg-word { left: 84px; top: 250px; font-size: 520px; white-space: nowrap; }
+    #sg-word span { display: inline-block; }
+    #sg-sub { left: 110px; top: 926px; font-size: 58px; font-weight: 600; }
+    #sg-line { left: 110px; top: 270px; font-size: 250px; }
+    #sg-line span { display: inline-block; }
+    #sg-line .o { color: #ff5b2e; }
+    #sg-flood { left: 1330px; top: 330px; width: 120px; height: 120px; border-radius: 50%; background: #ff5b2e; }
+  </style>
+  <div id="root" data-composition-id="signal" data-width="1920" data-height="1080">
+    <canvas id="sg-back" class="full" width="1920" height="1080"></canvas>
+    <div id="sg-word" class="a d"><span data-layout-allow-overlap>S</span><span data-layout-allow-overlap>t</span><span data-layout-allow-overlap>u</span><span data-layout-allow-overlap>c</span><span data-layout-allow-overlap>k</span><span data-layout-allow-overlap>?</span></div>
+    <canvas id="sg-front" class="full" width="1920" height="1080"></canvas>
+    <div id="sg-sub" class="a">One blocker. Nobody to ask.</div>
+    <div id="sg-line" class="a d"><span>Send</span> <span>up</span><br /><span>a</span> <span class="o">flare.</span></div>
+    <div id="sg-flood" class="a"></div>
+  </div>
+  <script>
+    (function () {
+      const K = window.Kit;
+      const tl = gsap.timeline({ paused: true });
+      const $ = (id) => document.getElementById(id);
+      // Cursor helpers: x, y are where the tip points.
+      const cur = (id, x, y, at, dur = 0.55) => tl.to(id, { x: x - 14, y: y - 8, duration: dur, ease: "power3.inOut" }, at - dur);
+      const press = (id, at) => tl.to(id, { scale: 0.8, duration: 0.07, ease: "power2.in" }, at - 0.07).to(id, { scale: 1, duration: 0.16, ease: "power2.out" }, at);
+
+      const back = $("sg-back").getContext("2d"), front = $("sg-front").getContext("2d");
+      const camAt = (t) => 1700 * K.inOut(K.clamp((t - 3.58) / 1.3));
+      const flare = { t0: 3.5, dur: 1.35, ease: (u) => K.inOut(Math.pow(u, 0.9)), x0: 1640, y0: 742, x1: 1390, y1: -1310, size: 36, seed: 3, sparks: 200, span: 2.6 };
+      const far = { y: 760, a: 50, w: 420, p: 1.2, d: 0.55, c: "#141a30" };
+      const mid = { y: 850, a: 36, w: 300, p: 4.1, d: 0.75, c: "#0e1220" };
+      const near = { y: 905, a: 34, w: 520, p: 5.2, d: 1, c: "#090b13" };
+      K.onFrame(tl, 6, (t) => {
+        const cam = camAt(t), up = t >= flare.t0, p = K.flarePos(flare, t);
+        const lights = up ? [{ x: p.x, y: p.y + cam, a: K.clamp((t - flare.t0) * 6) }] : [];
+        K.sky(back, cam);
+        K.hill(back, far, cam, lights); K.hill(back, mid, cam, lights);
+        front.clearRect(0, 0, 1920, 1080);
+        const hy = K.ridge(near)(1640) + cam;
+        if (cam < 700) {
+          // window light on the slope, and one flicker as the night drags on
+          const lit = t > 1.5 && t < 1.6 ? 0.35 : t > 1.7 && t < 1.76 ? 0.5 : 1;
+          K.house(front, 1640, hy + 6, 330, lit, true);
+          K.hill(front, near, cam, [...lights, { x: 1630, y: hy + 20, a: 0.35 * lit }]);
+        }
+        K.drawFlare(front, flare, t, cam);
+      });
+      // The word gives up, letter by letter, on the beat.
+      const L = gsap.utils.toArray("#sg-word span");
+      [[4, 0.5, 5], [1, 1, -4], [3, 1.5, 6], [5, 2, 17], [0, 2.5, -5]].forEach(([i, at, r]) =>
+        tl.fromTo(L[i], { rotation: 0, y: 0, transformOrigin: "50% 100%" }, { rotation: r, y: 26, duration: 0.42, ease: "bounce.out" }, at));
+      tl.fromTo("#sg-sub", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2 }, 1.0);
+      tl.to("#sg-sub", { opacity: 0, duration: 0.15 }, 3.5);
+      // Launch blows the letters away as the camera follows the flare up.
+      L.forEach((l, i) => tl.to(l, { y: 1500 + i * 60, rotation: (i % 2 ? 1 : -1) * (30 + i * 9), duration: 0.9, ease: "power2.in" }, 3.66 + i * 0.02));
+      tl.fromTo("#sg-line span", { opacity: 0, filter: "blur(14px)", x: -40 }, { opacity: 1, filter: "blur(0px)", x: 0, duration: 0.3, stagger: 0.1, ease: "power4.out" }, 4.3);
+      tl.fromTo("#sg-flood", { scale: 0 }, { scale: 32, duration: 0.42, ease: "power3.in" }, 5.57);
+
+      tl.set({}, {}, 6);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["signal"] = tl;
+    })();
+  </script>
+</template>

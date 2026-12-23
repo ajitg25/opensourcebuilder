@@ -1,0 +1,127 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: 'DM Sans', sans-serif; color: #f7f3ea; }
+    .d { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; letter-spacing: -0.03em; line-height: 0.95; }
+    .m { font-family: 'JetBrains Mono', monospace; }
+    .a { position: absolute; }
+    .full { position: absolute; inset: 0; }
+    .cur { position: absolute; left: 0; top: 0; width: 84px; height: 84px; z-index: 50; }
+    #root { background: #07080d; }
+    #hp-seg { left: 110px; top: 130px; width: 1100px; height: 190px; border-radius: 99px; border: 3px solid #252938; background: #10121b; }
+    #hp-thumb { left: 14px; top: 14px; width: 530px; height: 156px; border-radius: 99px; background: #ff5b2e; }
+    .seg { top: 14px; width: 530px; height: 156px; display: grid; place-items: center; font-size: 70px; font-weight: 700; }
+    #hp-q { left: 110px; top: 400px; font-size: 128px; }
+    #hp-chips { left: 110px; top: 700px; width: 1700px; display: flex; flex-wrap: wrap; gap: 26px; }
+    .hc { border: 3px solid #252938; background: #10121b; border-radius: 99px; padding: 26px 46px; font-size: 52px; font-weight: 700; }
+    #hp-h { left: 110px; top: 110px; font-size: 200px; }
+    #hp-tabs { left: 110px; top: 380px; display: flex; gap: 22px; }
+    .tab { border: 3px solid #252938; color: #9aa0b4; border-radius: 99px; padding: 20px 44px; font-size: 44px; font-weight: 500; }
+    #hp-cap1, #hp-cap2 { left: 110px; top: 64px; font-size: 128px; }
+    #hp-card { left: 110px; top: 540px; width: 1700px; height: 780px; border: 2px solid #252938; border-radius: 40px; background: #10121b; }
+    #hp-head { left: 56px; right: 56px; top: 0; height: 190px; border-bottom: 2px solid #252938; }
+    #hp-ava { left: 0; top: 42px; width: 106px; height: 106px; border-radius: 50%; border: 4px solid #96402a; }
+    #hp-name { left: 140px; top: 42px; font-size: 48px; font-weight: 600; white-space: nowrap; }
+    #hp-name b { color: #9aa0b4; font-weight: 600; }
+    #hp-meta { left: 140px; top: 108px; font-size: 32px; color: #9aa0b4; }
+    #hp-meta i { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #4b93e0; margin-right: 12px; }
+    #hp-vote { right: 0; top: 38px; width: 210px; height: 114px; border-radius: 34px; border: 3px solid #252938; background: #07080d; }
+    #hp-vote .fl { position: absolute; left: 34px; top: 24px; width: 64px; height: 64px; }
+    #hp-vote .n { position: absolute; left: 122px; top: 24px; font-size: 52px; font-weight: 700; line-height: 62px; }
+    .spk { position: absolute; left: 100px; top: 52px; width: 14px; height: 14px; border-radius: 50%; background: #ff5b2e; }
+    #hp-stuck { left: 56px; top: 236px; width: 1500px; border-left: 10px solid #ff5b2e; padding-left: 36px; }
+    #hp-stuck small { color: #ff5b2e; font-weight: 700; font-size: 34px; }
+    #hp-stuck p { font-family: 'Bricolage Grotesque'; font-weight: 700; font-size: 76px; line-height: 1.14; letter-spacing: -0.02em; margin-top: 8px; }
+    #hp-need { left: 56px; top: 536px; font-size: 34px; color: #9aa0b4; }
+    #hp-need b { background: #2f1a18; color: #ffb08f; border-radius: 99px; padding: 8px 28px; margin-left: 14px; }
+    #hp-foot { left: 56px; right: 56px; top: 618px; height: 160px; border-top: 2px solid #252938; }
+    #hp-msg { left: 0; top: 28px; height: 104px; padding: 0 48px; border-radius: 99px; background: #ff5b2e; color: #170600; font-size: 42px; font-weight: 700; line-height: 104px; white-space: nowrap; }
+    #hp-open { right: 0; top: 54px; font-size: 34px; font-weight: 700; color: #9aa0b4; }
+    #hp-flood { left: 400px; top: 850px; width: 120px; height: 120px; border-radius: 50%; background: #ff5b2e; }
+  </style>
+  <div id="root" data-composition-id="help" data-width="1920" data-height="1080">
+    <div id="hp-a" class="full">
+      <div id="hp-seg" class="a"><div id="hp-thumb" class="a"></div><div class="a seg" id="hp-s1" style="left: 14px">I'm stuck</div><div class="a seg" id="hp-s2" style="right: 14px">I can help</div></div>
+      <div id="hp-q" class="a d">What are you good at?</div>
+      <div id="hp-chips" class="a"><span class="hc" id=hp-code>Code</span><span class="hc">Testing</span><span class="hc">Design</span><span class="hc">Docs</span><span class="hc">Feedback</span><span class="hc">Infra</span></div>
+    </div>
+    <div id="hp-b" class="full">
+      <div id="hp-h" class="a d">Flares in the sky</div>
+      <div id="hp-tabs" class="a"><span class="tab" id="hp-tab0">Trending</span><span class="tab" id="hp-tab1">New</span><span class="tab" id="hp-tab2">Top this month</span><span class="tab" id="hp-tab3">Needs help</span></div>
+      <div id="hp-cap1" class="a d">Add your flame</div>
+      <div id="hp-cap2" class="a d">Or message the builder</div>
+      <div id="hp-card" class="a">
+        <div id="hp-head" class="a">
+          <img id="hp-ava" class="a" src="assets/avatar.png" alt="" />
+          <div id="hp-name" class="a m"><b>ajitg25/</b>opensourcebuilder</div>
+          <div id="hp-meta" class="a"><i></i>TypeScript &nbsp; ★ 0</div>
+          <div id="hp-vote" class="a"><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><i class="spk"></i><svg class="fl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.900 4 6.500 2 1.600 3 3.500 3 5.500a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.500 2.500 0 0 0 2.500 2.500z"/></svg><span class="n m" id="hp-n0">0</span><span class="n m" id="hp-n1">1</span></div>
+        </div>
+        <div id="hp-stuck" class="a"><small>Stuck on</small><p>Contribute to this repo, add ambassadors and active programs</p></div>
+        <div id="hp-need" class="a">Needs <b>code</b></div>
+        <div id="hp-foot" class="a"><div id="hp-msg" class="a">Message @unfiltered_ajit on X ↗</div><div id="hp-open" class="a">Open project →</div></div>
+      </div>
+    </div>
+    <div id="hp-flood" class="a"></div>
+    <svg class="cur" id="hp-cur" viewBox="0 0 24 24"><path d="M4 2l15 11.2-6.6 1L16 21.6l-3 1.4-3.500-7.200L4 20.500z" fill="#fff" stroke="#07080d" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  </div>
+  <script>
+    (function () {
+      const K = window.Kit;
+      const tl = gsap.timeline({ paused: true });
+      const $ = (id) => document.getElementById(id);
+      // Cursor helpers: x, y are where the tip points.
+      const cur = (id, x, y, at, dur = 0.55) => tl.to(id, { x: x - 14, y: y - 8, duration: dur, ease: "power3.inOut" }, at - dur);
+      const press = (id, at) => tl.to(id, { scale: 0.8, duration: 0.07, ease: "power2.in" }, at - 0.07).to(id, { scale: 1, duration: 0.16, ease: "power2.out" }, at);
+
+      const inBlur = (sel, at) => tl.fromTo(sel, { opacity: 0, filter: "blur(12px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2 }, at);
+      tl.set("#hp-cur", { x: 1980, y: 620 }, 0);
+      // arrives on the whip that carried the last screen out
+      tl.fromTo("#hp-seg", { x: 2100, y: 315, scale: 1.45, transformOrigin: "0% 50%" }, { x: 40, duration: 0.45, ease: "expo.out" }, 0);
+      tl.to("#hp-seg", { x: 0, y: 0, scale: 1, duration: 0.4, ease: "power3.inOut" }, 1.12);
+      tl.set("#hp-s1", { color: "#170600" }, 0).set("#hp-s2", { color: "#f7f3ea" }, 0);
+      cur("#hp-cur", 1330, 560, 0.95, 0.6); press("#hp-cur", 1);
+      tl.to("#hp-thumb", { x: 538, duration: 0.28, ease: "power4.out" }, 1).to("#hp-s1", { color: "#f7f3ea", duration: 0.1 }, 1).to("#hp-s2", { color: "#170600", duration: 0.1 }, 1.04);
+      inBlur("#hp-q", 1.4);
+      tl.fromTo(".hc", { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(1.5)", stagger: 0.05 }, 1.55);
+      cur("#hp-cur", 235, 778, 2.45, 0.7); press("#hp-cur", 2.5);
+      tl.to("#hp-code", { backgroundColor: "#ff5b2e", borderColor: "#ff5b2e", color: "#170600", duration: 0.08 }, 2.5);
+      tl.to("#hp-a", { y: -1100, duration: 0.4, ease: "power3.in" }, 2.68);
+      tl.set("#hp-a", { opacity: 0 }, 3.1);
+      tl.fromTo("#hp-b", { y: 1100 }, { y: 0, duration: 0.5, ease: "expo.out" }, 3.02);
+      // sort tabs, one a beat
+      const on = { backgroundColor: "#ff5b2e", borderColor: "#ff5b2e", color: "#170600", duration: 0.06 };
+      const off = { backgroundColor: "rgba(16,18,27,0)", borderColor: "#252938", color: "#9aa0b4", duration: 0.06 };
+      tl.set("#hp-tab0", on, 0);
+      [[1, 462, 3.5], [2, 720, 4], [3, 1100, 4.5]].forEach(([i, x, at]) => {
+        cur("#hp-cur", x, 440, at - 0.02, i === 1 ? 0.4 : 0.3); press("#hp-cur", at);
+        tl.to("#hp-tab" + (i - 1), off, at).to("#hp-tab" + i, on, at);
+      });
+      // punch in on the card
+      tl.to("#hp-h, #hp-tabs", { y: -520, opacity: 0, duration: 0.4, ease: "power3.in" }, 4.75);
+      tl.to("#hp-card", { y: -300, duration: 0.55, ease: "power3.inOut" }, 4.8);
+      inBlur("#hp-cap1", 5.2);
+      tl.set("#hp-n1", { opacity: 0 }, 0);
+      cur("#hp-cur", 1585, 372, 6.42, 0.8); press("#hp-cur", 6.5);
+      tl.to("#hp-vote", { backgroundColor: "#ff5b2e", borderColor: "#ff5b2e", color: "#170600", duration: 0.06 }, 6.5);
+      tl.set("#hp-n0", { opacity: 0 }, 6.5).set("#hp-n1", { opacity: 1 }, 6.5);
+      tl.set("#hp-vote .fl", { fill: "#170600" }, 6.5);
+      tl.fromTo("#hp-vote", { scale: 1 }, { scale: 1.28, duration: 0.14, ease: "power2.out" }, 6.5).to("#hp-vote", { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 6.64);
+      tl.set(".spk", { opacity: 0 }, 0);
+      gsap.utils.toArray(".spk").forEach((s, i) => {
+        const a = (i / 16) * 6.283, r = 190 + 110 * K.rnd(i);
+        tl.fromTo(s, { opacity: 1, x: 0, y: 0, scale: 1.6 }, { opacity: 0, x: Math.cos(a) * r, y: Math.sin(a) * r, scale: 0.3, duration: 0.7, ease: "power2.out", immediateRender: false }, 6.5);
+      });
+      tl.to("#hp-cap1", { opacity: 0, filter: "blur(12px)", duration: 0.16 }, 8);
+      inBlur("#hp-cap2", 8.2);
+      cur("#hp-cur", 560, 945, 9.6, 0.9);
+      tl.to("#hp-msg", { filter: "brightness(1.12)", duration: 0.15 }, 9.5);
+      press("#hp-cur", 10.5);
+      tl.to("#hp-msg", { scale: 0.95, duration: 0.07 }, 10.43).to("#hp-msg", { scale: 1, duration: 0.12 }, 10.5);
+      tl.fromTo("#hp-flood", { scale: 0 }, { scale: 32, duration: 0.42, ease: "power3.in" }, 10.56);
+
+      tl.set({}, {}, 11);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["help"] = tl;
+    })();
+  </script>
+</template>

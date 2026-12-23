@@ -1,0 +1,110 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: 'DM Sans', sans-serif; color: #f7f3ea; }
+    .d { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; letter-spacing: -0.03em; line-height: 0.95; }
+    .m { font-family: 'JetBrains Mono', monospace; }
+    .a { position: absolute; }
+    .full { position: absolute; inset: 0; }
+    .cur { position: absolute; left: 0; top: 0; width: 84px; height: 84px; z-index: 50; }
+    #root { background: #ff5b2e; }
+    .t { color: #170600; font-size: 172px; }
+    #po-t1 { left: 110px; top: 130px; }
+    #po-t2 { left: 100px; top: 250px; font-size: 168px; }
+    #po-t3 { left: 1240px; top: 250px; font-size: 168px; }
+    .t span { display: inline-block; }
+    #po-panel { background: #10121b; }
+    #po-pill { left: 110px; top: 470px; width: 1700px; height: 190px; }
+    #po-repo { left: 70px; top: 62px; font-size: 48px; white-space: nowrap; }
+    #po-send { right: 22px; top: 22px; width: 400px; height: 146px; border-radius: 99px; background: #ff5b2e; color: #170600; font-weight: 700; font-size: 50px; display: grid; place-items: center; }
+    #po-checks { left: 850px; top: 100px; width: 970px; height: 880px; padding: 44px 56px; }
+    #po-checks .row { display: flex; align-items: center; gap: 30px; height: 132px; font-size: 42px; font-weight: 500; }
+    #po-checks svg { width: 68px; height: 68px; flex: none; }
+    #po-stuck { left: 100px; top: 100px; width: 1070px; height: 880px; padding: 54px 60px; }
+    #po-stuck h3 { font-family: 'Bricolage Grotesque'; font-size: 48px; font-weight: 700; letter-spacing: -0.02em; }
+    .lab { color: #9aa0b4; font-size: 32px; margin: 32px 0 16px; }
+    #po-note { height: 250px; border: 2px solid #252938; border-radius: 20px; background: #07080d; padding: 28px 32px; font-size: 46px; line-height: 1.35; }
+    .chips { display: flex; flex-wrap: wrap; gap: 14px; }
+    .chip { border: 2px solid #252938; background: #07080d; color: #9aa0b4; border-radius: 16px; padding: 12px 24px; font-size: 34px; font-weight: 500; }
+    .chip.on { border-color: #ff5b2e; background: #2f1a18; color: #ff5b2e; }
+    #po-pub { right: 60px; bottom: 46px; border-radius: 18px; background: #ff5b2e; color: #170600; font-weight: 600; font-size: 40px; padding: 20px 40px; }
+    #po-live { left: 110px; top: 330px; font-size: 230px; color: #ff5b2e; }
+    #po-live span { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="post" data-width="1920" data-height="1080">
+    <div id="po-t1" class="a d t"><span>Post</span> <span>your</span> <span>repo</span></div>
+    <div id="po-t2" class="a d t"><span>Checked</span><br /><span>against</span><br /><span>GitHub</span></div>
+    <div id="po-t3" class="a d t"><span>Say</span><br /><span>what</span><br /><span>you’re</span><br /><span>stuck on</span></div>
+    <div id="po-panel" class="full">
+      <div id="po-pill" class="a">
+        <div id="po-repo" class="a m">github.com/ajitg25/opensourcebuilder</div>
+        <div id="po-send" class="a">Send flare →</div>
+      </div>
+      <div id="po-checks" class="a">
+        <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" stroke="#252938"/><g class="ok" stroke="#4fd69c"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></g></svg><span>Repository exists and is public</span></div>
+        <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" stroke="#252938"/><g class="ok" stroke="#4fd69c"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></g></svg><span>Has an open-source license</span></div>
+        <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" stroke="#252938"/><g class="ok" stroke="#4fd69c"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></g></svg><span>Not a fork</span></div>
+        <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" stroke="#252938"/><g class="ok" stroke="#4fd69c"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></g></svg><span>Not archived</span></div>
+        <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" stroke="#252938"/><g class="ok" stroke="#4fd69c"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></g></svg><span>At least 1 commit in the last 90 days</span></div>
+        <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" stroke="#252938"/><g class="ok" stroke="#4fd69c"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></g></svg><span>You are the owner or have push access</span></div>
+      </div>
+      <div id="po-stuck" class="a">
+        <h3>2. Describe where you’re stuck</h3>
+        <div class="lab">Why you need someone / what you’re stuck on</div>
+        <div id="po-note">Contribute to this repo, add ambassadors and active programs</div>
+        <div class="lab">Help needed (pick all that apply)</div>
+        <div class="chips"><span class="chip on">Code</span><span class="chip">AI Credits</span><span class="chip">Design</span><span class="chip">Testing</span><span class="chip">Docs</span><span class="chip">Feedback</span><span class="chip">Infra</span></div>
+        <div id="po-pub" class="a">Publish repo</div>
+      </div>
+      <div id="po-live" class="a d"><span>Your repo</span><br /><span>is live</span></div>
+    </div>
+    <svg class="cur" id="po-cur" viewBox="0 0 24 24"><path d="M4 2l15 11.2-6.6 1L16 21.6l-3 1.4-3.500-7.200L4 20.500z" fill="#fff" stroke="#07080d" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  </div>
+  <script>
+    (function () {
+      const K = window.Kit;
+      const tl = gsap.timeline({ paused: true });
+      const $ = (id) => document.getElementById(id);
+      // Cursor helpers: x, y are where the tip points.
+      const cur = (id, x, y, at, dur = 0.55) => tl.to(id, { x: x - 14, y: y - 8, duration: dur, ease: "power3.inOut" }, at - dur);
+      const press = (id, at) => tl.to(id, { scale: 0.8, duration: 0.07, ease: "power2.in" }, at - 0.07).to(id, { scale: 1, duration: 0.16, ease: "power2.out" }, at);
+
+      const words = (sel, at) => tl.fromTo(sel + " span", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, stagger: 0.09 }, at);
+      const out = (sel, at) => tl.to(sel, { opacity: 0, filter: "blur(10px)", duration: 0.16 }, at);
+      const PILL = "inset(470px 110px 420px 110px round 95px)";
+      const RIGHT = "inset(100px 100px 100px 850px round 40px)";
+      const LEFT = "inset(100px 750px 100px 100px round 40px)";
+      // One dark container becomes every screen of the form.
+      tl.fromTo("#po-panel", { clipPath: "inset(565px 960px 515px 960px round 95px)" }, { clipPath: PILL, duration: 0.45, ease: "expo.out" }, 0.05);
+      words("#po-t1", 0.15);
+      K.typeIn(tl, $("po-repo"), 0.6, 1.4);
+      tl.set("#po-cur", { x: 1980, y: 1000 }, 0);
+      cur("#po-cur", 1610, 580, 2.45, 0.8); press("#po-cur", 2.5);
+      tl.to("#po-send", { scale: 0.94, duration: 0.07 }, 2.43).to("#po-send", { scale: 1, duration: 0.15 }, 2.5);
+      out("#po-t1", 2.72); out("#po-pill", 2.72);
+      tl.to("#po-panel", { clipPath: RIGHT, duration: 0.5, ease: "power3.inOut" }, 2.75);
+      words("#po-t2", 3.1);
+      cur("#po-cur", 1990, 1120, 3.4, 0.6);
+      tl.fromTo("#po-checks", { opacity: 0 }, { opacity: 1, duration: 0.15 }, 3.1);
+      tl.fromTo("#po-checks .row span", { opacity: 0.35 }, { opacity: 1, duration: 0.12, stagger: 0.25 }, 3.75);
+      tl.fromTo("#po-checks .ok", { opacity: 0, scale: 0.4, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(1.6)", stagger: 0.25 }, 3.75);
+      out("#po-t2", 5.72); out("#po-checks", 5.72);
+      tl.to("#po-panel", { clipPath: LEFT, duration: 0.5, ease: "power3.inOut" }, 5.75);
+      tl.fromTo("#po-stuck", { opacity: 0 }, { opacity: 1, duration: 0.18 }, 6.12);
+      words("#po-t3", 6.15);
+      K.typeIn(tl, $("po-note"), 6.5, 2.1);
+      cur("#po-cur", 985, 895, 9.45, 0.8); press("#po-cur", 9.5);
+      tl.to("#po-pub", { scale: 0.94, duration: 0.07 }, 9.43).to("#po-pub", { scale: 1, duration: 0.15 }, 9.5);
+      out("#po-stuck", 9.8);
+      tl.to("#po-panel", { clipPath: "inset(0px 0px 0px 0px round 0px)", duration: 0.5, ease: "power3.inOut" }, 9.85);
+      tl.to("#po-panel", { backgroundColor: "#07080d", duration: 0.4 }, 9.95);
+      tl.to("#po-cur", { opacity: 0, duration: 0.15 }, 9.8);
+      tl.set("#po-t3", { opacity: 0 }, 10.35);
+      tl.fromTo("#po-live span", { clipPath: "inset(0% 0% 100% 0%)", y: 90 }, { clipPath: "inset(-10% -10% -20% -10%)", y: 0, duration: 0.45, ease: "expo.out", stagger: 0.12 }, 10.2);
+      tl.to("#po-live", { x: -2100, duration: 0.35, ease: "power3.in" }, 11.65);
+
+      tl.set({}, {}, 12);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["post"] = tl;
+    })();
+  </script>
+</template>
