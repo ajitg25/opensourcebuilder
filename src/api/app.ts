@@ -935,12 +935,15 @@ apiApp.post('/admin/suggestions/:id/decision', async (c) => {
   if (!env.DATABASE_URL) return c.json({ error: 'Database not configured' }, 503);
 
   const id = Number(c.req.param('id'));
-  const body = (await c.req.json().catch(() => ({}))) as { decision?: 'accepted' | 'rejected' };
+  const body = (await c.req.json().catch(() => ({}))) as { decision?: string };
+  if (body.decision !== 'rejected') {
+    return c.json({ error: 'Accept a suggestion by saving it as a program.' }, 400);
+  }
   const db = getDb(env.DATABASE_URL);
 
   await db
     .update(schema.programSuggestions)
-    .set({ status: body.decision === 'accepted' ? 'accepted' : 'rejected' })
+    .set({ status: 'rejected' })
     .where(eq(schema.programSuggestions.id, id));
 
   return c.json({ ok: true });
@@ -1004,6 +1007,7 @@ apiApp.post('/admin/programs', async (c) => {
     deadline?: string | null;
     status: ProgramStatus;
     notes?: string;
+    suggestionId?: number;
   };
 
   if (!body.slug || !body.name || !body.company || !body.applyUrl) {
@@ -1051,6 +1055,14 @@ apiApp.post('/admin/programs', async (c) => {
         needsRecheck: false,
       },
     });
+
+  // Only after the program is saved, so a failed save leaves the suggestion in the queue.
+  if (Number.isInteger(body.suggestionId)) {
+    await db
+      .update(schema.programSuggestions)
+      .set({ status: 'accepted' })
+      .where(eq(schema.programSuggestions.id, Number(body.suggestionId)));
+  }
 
   return c.json({ ok: true });
 });

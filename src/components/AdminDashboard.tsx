@@ -40,6 +40,19 @@ interface AdminDashboardProps {
   };
 }
 
+const PEOPLE_KINDS: ProgramKind[] = ['ambassador', 'creator'];
+
+function audienceForKind(kind: ProgramKind): ProgramAudience[] {
+  return PEOPLE_KINDS.includes(kind) ? ['individuals'] : ['projects'];
+}
+
+function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export default function AdminDashboard({
   pendingListings: initPending,
   suggestions: initSuggestions,
@@ -69,6 +82,7 @@ export default function AdminDashboard({
     notes: '',
   });
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [fromSuggestion, setFromSuggestion] = useState<SuggestionItem | null>(null);
 
   async function decideListing(id: number, decision: 'approve' | 'reject') {
     const res = await fetch(`/api/admin/listings/${id}/decision`, {
@@ -79,13 +93,39 @@ export default function AdminDashboard({
     if (res.ok) setPending((p) => p.filter((x) => x.id !== id));
   }
 
-  async function decideSuggestion(id: number, decision: 'accepted' | 'rejected') {
+  // A suggestion only has a name, URL and note, so the admin fills in the rest before it is published.
+  function startProgramFromSuggestion(s: SuggestionItem) {
+    const kind: ProgramKind = /ambassador/i.test(`${s.name} ${s.url} ${s.note}`) ? 'ambassador' : 'sponsorship';
+    setNewProg({
+      slug: slugify(s.name),
+      name: s.name,
+      company: '',
+      kind,
+      audience: audienceForKind(kind),
+      benefits: '',
+      eligibility: '',
+      howToApply: '',
+      applyUrl: s.url,
+      sourceUrl: s.url,
+      deadline: '',
+      status: 'open',
+      notes: '',
+    });
+    setFromSuggestion(s);
+    setSaveMsg(null);
+    setTab('programs');
+  }
+
+  async function rejectSuggestion(id: number) {
     const res = await fetch(`/api/admin/suggestions/${id}/decision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ decision }),
+      body: JSON.stringify({ decision: 'rejected' }),
     });
-    if (res.ok) setSuggestions((p) => p.filter((x) => x.id !== id));
+    if (res.ok) {
+      setSuggestions((p) => p.filter((x) => x.id !== id));
+      setFromSuggestion((s) => (s?.id === id ? null : s));
+    }
   }
 
   async function decideReport(id: number, decision: 'actioned' | 'dismissed') {
@@ -117,6 +157,7 @@ export default function AdminDashboard({
       body: JSON.stringify({
         ...newProg,
         deadline: newProg.deadline || null,
+        suggestionId: fromSuggestion?.id,
       }),
     });
     if (res.ok) {
@@ -207,14 +248,14 @@ export default function AdminDashboard({
                       <div className="flex gap-2">
                         <button
                           type="button"
-                          onClick={() => decideSuggestion(s.id, 'accepted')}
+                          onClick={() => startProgramFromSuggestion(s)}
                           className="rounded bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-[var(--on-accent)] cursor-pointer"
                         >
-                          Mark accepted
+                          Accept & add details
                         </button>
                         <button
                           type="button"
-                          onClick={() => decideSuggestion(s.id, 'rejected')}
+                          onClick={() => rejectSuggestion(s.id)}
                           className="rounded border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--muted)] cursor-pointer"
                         >
                           Reject
@@ -268,11 +309,24 @@ export default function AdminDashboard({
           <div className="space-y-5">
             <form onSubmit={handleSaveProgram} className="card-surface p-4 space-y-3 text-xs">
               <h2 className="text-sm font-semibold">Add or update a program</h2>
+              {fromSuggestion && (
+                <p className="flex flex-wrap items-center gap-2 text-[var(--muted)]">
+                  <span>
+                    From suggestion “{fromSuggestion.name}”{fromSuggestion.note && `: ${fromSuggestion.note}`}. It leaves the queue when you save.
+                  </span>
+                  <button type="button" onClick={() => setFromSuggestion(null)} className="underline cursor-pointer">
+                    Unlink suggestion
+                  </button>
+                </p>
+              )}
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <input required placeholder="Slug (e.g. neon-open-source)" value={newProg.slug} onChange={(e) => setNewProg({ ...newProg, slug: e.target.value })} className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 font-mono-code" />
                 <input required placeholder="Program name" value={newProg.name} onChange={(e) => setNewProg({ ...newProg, name: e.target.value })} className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5" />
                 <input required placeholder="Company / Foundation" value={newProg.company} onChange={(e) => setNewProg({ ...newProg, company: e.target.value })} className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5" />
-                <select value={newProg.kind} onChange={(e) => setNewProg({ ...newProg, kind: e.target.value as ProgramKind })} className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5">
+                <select value={newProg.kind} onChange={(e) => {
+                  const kind = e.target.value as ProgramKind;
+                  setNewProg({ ...newProg, kind, audience: audienceForKind(kind) });
+                }} className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5">
                   <option value="sponsorship">sponsorship</option>
                   <option value="grant">grant</option>
                   <option value="credits">credits</option>
