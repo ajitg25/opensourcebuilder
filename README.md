@@ -30,7 +30,7 @@ Post your GitHub repo and the one thing blocking you. Builders who can help will
 
 **Program directory**
 
-- Starts with 43 programs. Each has its benefits, eligibility, how to apply, deadline, official source link and the date it was last checked.
+- Starts with 40 programs. Each has its benefits, eligibility, how to apply, deadline, official source link and the date it was last checked.
 - Programs are checked by hand. Anyone can suggest a new one or report one as outdated.
 
 **Scheduled jobs** (`workers/os-cron`)
